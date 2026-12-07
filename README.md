@@ -9,21 +9,23 @@ https://ifpasp-w.aquinetpro.workers.dev/
 
 Le fichier `wrangler.jsonc` publie le contenu du dossier `public/` comme assets statiques.
 
-### Contenu du site
+### Construction du site
 
-Déposer l'archive du portail final à la racine du dépôt sous le nom :
-
-`IFPASP-Ws-portail-final(2).zip`
+L'archive `IFPASP-Ws-portail-final(2).zip` contient le site institutionnel et ses images.
+Le script `build.sh` extrait le site, prépare les images et ajoute le module d'inscription/connexion étudiant.
 
 Dans Cloudflare > Workers & Pages > ifpasp-w > Settings > Builds, utiliser :
 
-- Build command: `mkdir -p public && unzip -o 'IFPASP-Ws-portail-final(2).zip' -d public && mv public/assets/affiche-formations.jpg public/assets/affiche-formations.webp && mv public/assets/affiche-filieres.jpg public/assets/affiche-filieres.webp && sed -i 's/affiche-formations\\.jpg/affiche-formations.webp/g; s/affiche-filieres\\.jpg/affiche-filieres.webp/g' public/index.html`
+- Build command: `bash build.sh`
 - Deploy command: `npx wrangler deploy`
+- Root directory: `/`
 
-Le fichier ZIP contient `index.html` et le dossier `assets/`. Ne pas déployer le ZIP seul sans l'étape d'extraction.
+Ne pas déployer le ZIP seul sans l'étape d'extraction.
+
+## Portail étudiant
+
+Le module `auth-portal.js` ajoute l'accès « Inscription / Connexion » comme troisième bouton de la page d'accueil et comme entrée du menu mobile. Il utilise Supabase Auth et enregistre les informations du dossier via les métadonnées d'inscription et le déclencheur sécurisé `handle_new_user()`.
 
 ## Sécurité
 
 La clé Supabase publishable peut être utilisée dans le navigateur. Ne jamais ajouter de clé Supabase `service_role`, de mot de passe, ni de jeton Cloudflare dans ce dépôt.
-
-<!-- Commit de déclenchement du build Cloudflare : 7 décembre 2026 -->
