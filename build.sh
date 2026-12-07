@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p public
+unzip -o 'IFPASP-Ws-portail-final(2).zip' -d public
+mv public/assets/affiche-formations.jpg public/assets/affiche-formations.webp
+mv public/assets/affiche-filieres.jpg public/assets/affiche-filieres.webp
+sed -i 's/affiche-formations\.jpg/affiche-formations.webp/g; s/affiche-filieres\.jpg/affiche-filieres.webp/g' public/index.html
+cp auth-portal.js public/auth-portal.js
+sed -i 's#</body>#<script defer src="/auth-portal.js"></script></body>#' public/index.html
