@@ -13,11 +13,11 @@ Le fichier `wrangler.jsonc` publie le contenu du dossier `public/` comme assets 
 
 Déposer l'archive du portail final à la racine du dépôt sous le nom :
 
-`IFPASP-Ws-portail-final.zip`
+`IFPASP-Ws-portail-final(2).zip`
 
 Dans Cloudflare > Workers & Pages > ifpasp-w > Settings > Builds, utiliser :
 
-- Build command: `mkdir -p public && unzip -o IFPASP-Ws-portail-final.zip -d public && mv public/assets/affiche-formations.jpg public/assets/affiche-formations.webp && mv public/assets/affiche-filieres.jpg public/assets/affiche-filieres.webp && sed -i 's/affiche-formations\\.jpg/affiche-formations.webp/g; s/affiche-filieres\\.jpg/affiche-filieres.webp/g' public/index.html`
+- Build command: `mkdir -p public && unzip -o IFPASP-Ws-portail-final(2).zip -d public && mv public/assets/affiche-formations.jpg public/assets/affiche-formations.webp && mv public/assets/affiche-filieres.jpg public/assets/affiche-filieres.webp && sed -i 's/affiche-formations\\.jpg/affiche-formations.webp/g; s/affiche-filieres\\.jpg/affiche-filieres.webp/g' public/index.html`
 - Deploy command: `npx wrangler deploy`
 
 Le fichier ZIP contient `index.html` et le dossier `assets/`. Ne pas déployer le ZIP seul sans l'étape d'extraction.
