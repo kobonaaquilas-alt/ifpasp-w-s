@@ -1,11 +1,18 @@
 (() => {
 const URL="https://jmdcvzxapdhabxbmwhqs.supabase.co", KEY="sb_publishable_DQZYINNjPavIma-kAw-iQA_x6mDVs3e";
 const TRACKS={
-"Secrétariat et administration":["Secrétariat bureautique","Secrétariat de direction","Assistance administrative","Secrétariat médical","Bureautique et outils numériques professionnels"],
-"Comptabilité, gestion et administration territoriale":["Comptabilité générale","Comptabilité informatisée","Gestion des entreprises","Gestion administrative et financière","Gestion des collectivités locales"],
-"Informatique et technologies numériques":["Informatique de gestion et bureautique","Maintenance informatique","Installation et configuration","Assistance et support informatique"],
-"Banque, finance et fiscalité":["Techniques et services bancaires","Finance d’entreprise","Gestion financière","Fiscalité et obligations comptables"],
-"Pharmacie et services de santé":["Initiation aux activités en pharmacie","Gestion des stocks","Suivi des produits pharmaceutiques"]};
+"Secrétariat et comptabilité":["Secrétariat de Direction","Secrétariat-Comptabilité","Comptabilité-Fiscalité","Secrétariat juridique et administratif","Comptabilité bancaire et financière","Comptabilité et Gestion des Entreprises"],
+"Informatique, IA, communication et technologies numériques":["Informatique, Développement et Maintenance","Intelligence artificielle, Data et Technologies numériques","Communication digitale, Marketing et Médias","Audiovisuel, Design graphique et Création numérique"],
+"Gestion et finances des collectivités locales":["Administration et Gestion des Collectivités Locales","Finances, Budget et Fiscalité des Collectivités Locales","Développement Local et Gestion des Projets Communautaires","Aménagement du Territoire, Foncier et Gestion Urbaine"],
+"Sciences politiques, gouvernance et affaires publiques":["Administration publique et Gouvernance territoriale","Analyse politique, Géopolitique et Relations internationales","Management des projets de développement et Coopération internationale","Décentralisation, Citoyenneté et Participation démocratique","Communication politique, Stratégie électorale et Gestion des campagnes"],
+"Langues professionnelles des affaires et de la communication":["Anglais professionnel des affaires et de la communication","Espagnol professionnel des affaires et de la communication","Allemand professionnel des affaires et de la communication","Chinois professionnel des affaires et de la communication"],
+"Journalisme":["Journalisme et Techniques de Presse","Journalisme numérique, Radio, Télévision et Web"],
+"Gestion et pratiques juridiques":["Droit et Pratiques Juridiques","Droit des Affaires et Pratiques Commerciales","Droit Administratif et Gestion des Services Publics","Droit du Travail, Relations Professionnelles et Protection Sociale"],
+"Musique et musicologie":["Musique et Musicologie","Éducation musicale et Pédagogie musicale","Production musicale, MAO et Techniques de studio","Pratique instrumentale, Chant et Direction chorale","Musicologie, Patrimoine et Médiation culturelle"],
+"Métiers de consultant et d’expertise":["Consulting, Conseil et Expertise professionnelle","Consulting en Management et Gestion des Organisations","Consulting en Projets, Développement et Organisations","Consulting en Communication, Marketing et Stratégie"],
+"Immobilier, BTP et aménagement":["Immobilier, Gestion foncière et Gestion locative","Bâtiment, Construction et Travaux publics (BTP)","Topographie, Géodésie et Géomatique","Urbanisme, Aménagement du territoire et DAO","Gestion de projets BTP et Aménagement"],
+"Arts, mode, beauté et spectacle":["Arts plastiques","Couture et Stylisme","Coiffure et Esthétique","Arts de la scène (Théâtre, Slam et Danse)"]
+};
 function init(){
 if(document.getElementById("ifpasp-auth-ready"))return;
 const mark=document.createElement("i");mark.id="ifpasp-auth-ready";mark.hidden=true;document.body.appendChild(mark);
