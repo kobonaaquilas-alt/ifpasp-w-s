@@ -87,6 +87,25 @@ style.textContent=`
 @media(max-width:900px){#ifpasp-public-site .strengths{grid-template-columns:repeat(2,1fr)}#ifpasp-public-site .duration-grid{grid-template-columns:repeat(2,1fr)}#ifpasp-public-site .domain{grid-template-columns:220px 1fr}}
 @media(max-width:680px){#ifpasp-public-site .wrap{width:min(100% - 28px,1160px)}#ifpasp-public-site .menu{display:block}#ifpasp-public-site nav{display:none;position:absolute;top:78px;left:0;right:0;background:#fff;padding:20px;flex-direction:column;align-items:flex-start;border-bottom:1px solid var(--line)}#ifpasp-public-site nav.open{display:flex}#ifpasp-public-site .nav .btn{display:none}#ifpasp-public-site .hero{min-height:490px}#ifpasp-public-site .hero .wrap{padding:55px 0}#ifpasp-public-site .section{padding:55px 0}#ifpasp-public-site .strengths{grid-template-columns:1fr}#ifpasp-public-site .two{grid-template-columns:1fr}#ifpasp-public-site .domain{grid-template-columns:1fr}#ifpasp-public-site .domain img{height:190px;min-height:0}#ifpasp-public-site .modules{grid-template-columns:1fr}#ifpasp-public-site .duration-grid{grid-template-columns:1fr 1fr}#ifpasp-public-site .form-shell{padding:18px}#ifpasp-public-site .fields{grid-template-columns:1fr}#ifpasp-public-site .wide{grid-column:auto}}
 `;
+style.textContent += `
+/* Accueil avec identité visuelle d'origine et accès immédiat */
+#ifpasp-public-site .brand{gap:13px}
+#ifpasp-public-site .brand .institution-logo{width:58px;height:58px;object-fit:contain;flex:none}
+#ifpasp-public-site .brand .seal{display:none}
+#ifpasp-public-site .hero{min-height:650px;background:linear-gradient(90deg,rgba(8,29,51,.88),rgba(8,29,51,.58)),url("/assets/affiche-filieres.webp") center/cover no-repeat}
+#ifpasp-public-site .hero .wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(320px,.88fr);align-items:center;gap:42px;padding:58px 0}
+#ifpasp-public-site .hero-copy{min-width:0}
+#ifpasp-public-site #authBox{display:block!important;visibility:visible!important;position:relative;z-index:2;width:100%;max-width:470px;margin:0 auto;padding:28px;background:rgba(255,255,255,.97);color:#1c2d40;border:1px solid rgba(255,255,255,.7);border-radius:9px;box-shadow:0 22px 65px rgba(0,0,0,.25)}
+#ifpasp-public-site #authBox h1,#ifpasp-public-site #authBox h2,#ifpasp-public-site #authBox h3{color:#102d4d}
+#ifpasp-public-site #authBox .portal-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ifpasp-public-site #authBox .portal-tab{padding:12px 8px;border-radius:4px}
+#ifpasp-public-site #authBox .portal-tab.active{background:#102d4d;color:white}
+#ifpasp-public-site #authBox .portal-form button[type=submit],#ifpasp-public-site #authBox button[type=submit]{min-height:46px;padding:12px 18px;border:0;border-radius:4px;background:#c4a36a;color:#142b43;font-weight:800}
+#ifpasp-public-site #authBox .portal-message{font-size:13px;line-height:1.5}
+#ifpasp-public-site #inscription[hidden]{display:none!important}
+@media(max-width:800px){#ifpasp-public-site .hero .wrap{grid-template-columns:1fr;gap:26px;padding:44px 0}#ifpasp-public-site .hero{min-height:0}#ifpasp-public-site #authBox{max-width:560px;padding:22px}}
+@media(max-width:680px){#ifpasp-public-site .hero .wrap{padding:42px 0}#ifpasp-public-site .brand .institution-logo{width:48px;height:48px}#ifpasp-public-site #authBox{padding:18px}}
+`;
 document.head.appendChild(style);
 const root=document.createElement("div");root.id="ifpasp-public-site";
 const strengths=[
@@ -103,7 +122,7 @@ const fees=F.map(f=>({name:f[0],v:f.slice(1),domain:D.findIndex(d=>d[4].includes
 const feeRows=i=>fees.filter(x=>x.domain===i).map(x=>'<tr><td>'+esc(x.name)+'</td>'+x.v.map(v=>'<td>'+money(v)+'</td>').join("")+'</tr>').join("");
 root.innerHTML=`
 <div class="top"><div class="wrap"><span>📍 Kara–Tomdè · Préfecture de la Kozah</span><span>☎ +228 90 00 54 72　 ·　✉ institutaliama.tg@gmail.com</span></div></div>
-<header><div class="wrap nav"><a class="brand" href="#presentation"><span class="seal">IF</span><span>IFPASP-W’s<small>INSTITUT DE FORMATION PROFESSIONNELLE</small></span></a><button class="menu" aria-label="Menu">☰</button><nav><a href="#presentation">1. Présentation</a><a href="#formations">2. Formations</a><a href="#inscription">3. Inscription</a></nav><a class="btn" href="#inscription">Candidater　→</a></div></header>
+<header><div class="wrap nav"><a class="brand" href="#presentation"><img class="institution-logo" src="/assets/logo-ifpaspw.jpg" alt="Logo officiel IFPASP-W"><span>IFPASP-W’s<small>INSTITUT DE FORMATION PROFESSIONNELLE</small></span></a><button class="menu" aria-label="Menu">☰</button><nav><a href="#presentation">1. Présentation</a><a href="#formations">2. Formations</a><a href="#inscription">3. Inscription</a></nav><a class="btn" href="#inscription">Candidater　→</a></div></header>
 <main>
 <section class="hero" id="presentation"><div class="wrap"><div class="eyebrow">Institut de Formation Professionnelle en Arts et Sciences Pluridisciplinaires</div><h1>Votre avenir professionnel commence ici.</h1><p>L’IFPASP-W’s accompagne les jeunes, étudiants, travailleurs et personnes en reconversion dans l’acquisition de compétences utiles, le développement de leur potentiel et la préparation de leur avenir professionnel.</p><div class="actions"><a class="btn gold" href="#formations">Découvrir les formations</a><a class="btn" href="#inscription">S’inscrire à l’Institut</a></div></div></section>
 <section class="section" id="atouts"><div class="wrap"><div class="section-head"><div class="eyebrow">01 · L’Institut</div><h2>Pourquoi choisir l’IFPASP-W’s ?</h2><p class="lead">Un cadre de formation pluridisciplinaire qui associe compétences professionnelles, pratique, innovation et accompagnement. Notre ambition : vous aider à construire un projet professionnel solide et réaliste.</p></div><div class="strengths">${strengths.map(x=>'<article class="strength"><div class="ico">'+x[0]+'</div><h3>'+x[1]+'</h3><p>'+x[2]+'</p></article>').join("")}</div>
@@ -151,11 +170,20 @@ root.innerHTML=`
 <footer><div class="wrap foot"><div><strong>IFPASP-W’s</strong><p>Institut de Formation Professionnelle<br>en Arts et Sciences Pluridisciplinaires</p><p>Se former aujourd’hui, réussir demain.<br>Des compétences pour bâtir votre avenir !</p></div><div><strong>Renseignements et inscriptions</strong><p>📍 Kara–Tomdè, route de Kétao, ancien JVA,<br>villa collée à la mosquée Aladji-Ankou.</p><p>📱 WhatsApp : +228 90 00 54 72<br>✉ institutaliama.tg@gmail.com</p><p>Agréments : arrêtés N°2025/158 et N°2025/163/METFPA/CAB/SE-CCCS</p></div></div></footer>
 <div class="portal-slot" id="espace"><div class="wrap"><h2>Espace étudiant et administration</h2><p class="lead">Connectez-vous à votre espace personnel.</p></div></div>
 `;
+
+// Placer le panneau de connexion/inscription directement sur la première page.
+const hero=root.querySelector(".hero .wrap");
+const heroCopy=document.createElement("div");heroCopy.className="hero-copy";
+if(hero){while(hero.firstChild)heroCopy.appendChild(hero.firstChild);hero.appendChild(heroCopy);if(oldAuth)hero.appendChild(oldAuth);}
+const registration=root.querySelector("#inscription");
+if(registration)registration.hidden=true;
+root.querySelectorAll('a[href="#inscription"]').forEach(link=>link.addEventListener("click",event=>{
+ event.preventDefault();if(registration){registration.hidden=false;registration.scrollIntoView({behavior:"smooth",block:"start"});}
+}));
 document.body.appendChild(root);
 legacy.forEach(el=>el.remove());
 document.body.classList.add("ifpasp-modern-site");
 const slot=root.querySelector("#espace");
-if(oldAuth)slot.appendChild(oldAuth);
 if(oldDash)slot.appendChild(oldDash);
 if(oldPortal&&oldPortal!==slot){oldPortal.hidden=true;oldPortal.style.display="none";}
 const menu=root.querySelector(".menu"),nav=root.querySelector("nav");
