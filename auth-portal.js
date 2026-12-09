@@ -11,6 +11,36 @@ if(document.getElementById("ifpasp-auth-ready"))return;
 const mark=document.createElement("i");mark.id="ifpasp-auth-ready";mark.hidden=true;document.body.appendChild(mark);
 const css=document.createElement("style");
 css.textContent='.ifpasp-auth-cta{display:inline-flex!important;align-items:center;justify-content:center;gap:8px}#authBox .portal-tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}#authBox .portal-tab{cursor:pointer;border:1px solid #d8e0e9;background:#f4f7fa;color:#183653;border-radius:7px;padding:12px 18px;font:inherit;font-weight:700}#authBox .portal-tab.active{background:#102f59;color:#fff;border-color:#102f59}#authBox .portal-form{display:grid;gap:16px}#authBox .portal-form.hidden,#dashboard.hidden{display:none!important}#authBox label{display:grid;gap:7px;font-weight:600;color:#26384d}#authBox input,#authBox select{width:100%;min-height:44px;padding:10px 12px;border:1px solid #ccd6e1;border-radius:6px;font:inherit;background:#fff}#authBox .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}#authBox .form-grid .full{grid-column:1/-1}#authBox .filiere-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;margin:8px 0}#authBox .filiere-choice{border:1px solid #d5dee8;background:#fff;border-radius:7px;padding:12px;text-align:left;cursor:pointer;color:#25384d;font:inherit}#authBox .filiere-choice[aria-pressed=true]{border-color:#173f70;background:#edf4fb;box-shadow:inset 0 0 0 1px #173f70}#authBox .portal-message{margin-top:14px;font-weight:600;color:#173f70}#authBox .portal-message.error{color:#a32222}#authBox .form-hint{font-size:13px;color:#657386}@media(max-width:640px){#authBox .form-grid{grid-template-columns:1fr}#authBox .form-grid .full{grid-column:auto}}';
+
+/* Tableau de bord institutionnel — identité universitaire premium */
+css.textContent += `
+body.ifpasp-portal-only{background:#f3f5f8!important;color:#17263b!important;font-family:Inter,"Segoe UI",Arial,sans-serif}
+body.ifpasp-portal-only #dashboard{width:min(1440px,calc(100% - 40px));margin:34px auto 70px!important;padding:0!important;background:transparent!important;color:#17263b}
+body.ifpasp-portal-only #dashboard.hidden{display:none!important}
+body.ifpasp-portal-only #dashboard h1,body.ifpasp-portal-only #dashboard h2,body.ifpasp-portal-only #dashboard h3{font-family:Georgia,"Times New Roman",serif;color:#102c4d;letter-spacing:-.025em}
+body.ifpasp-portal-only #dashboard h1{font-size:clamp(28px,3vw,42px);line-height:1.12;margin:0 0 8px}
+body.ifpasp-portal-only #dashboard h2{font-size:clamp(21px,2vw,28px);margin:0 0 18px}
+body.ifpasp-portal-only #dashboard p{color:#64748b;line-height:1.65}
+body.ifpasp-portal-only #dashboard #welcomeName{font-weight:700;color:#102c4d}
+body.ifpasp-portal-only #dashboard #welcomeEmail{color:#718096;font-size:14px}
+body.ifpasp-portal-only #dashboard #adminView,body.ifpasp-portal-only #dashboard #studentView{background:#fff;border:1px solid #e4e9f0;border-radius:18px;padding:clamp(20px,3vw,36px);box-shadow:0 12px 36px rgba(15,38,66,.055);margin-top:22px}
+body.ifpasp-portal-only #dashboard #adminView.hidden,body.ifpasp-portal-only #dashboard #studentView.hidden{display:none!important}
+body.ifpasp-portal-only #dashboard button,body.ifpasp-portal-only #dashboard a.button,body.ifpasp-portal-only #dashboard input[type=submit]{border-radius:8px;min-height:42px;font-weight:650;transition:transform .18s ease,box-shadow .18s ease}
+body.ifpasp-portal-only #dashboard button:hover,body.ifpasp-portal-only #dashboard a.button:hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(16,44,77,.12)}
+body.ifpasp-portal-only #dashboard button:not(#logoutBtn){background:#12365d;color:#fff;border:1px solid #12365d;padding:10px 17px}
+body.ifpasp-portal-only #dashboard #logoutBtn{float:right;background:#fff;color:#28415f;border:1px solid #dbe3ec;padding:9px 15px}
+body.ifpasp-portal-only #dashboard input,body.ifpasp-portal-only #dashboard select,body.ifpasp-portal-only #dashboard textarea{border:1px solid #d9e1ea;border-radius:8px;padding:11px 13px;background:#fff;color:#17263b;max-width:100%}
+body.ifpasp-portal-only #dashboard table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e6ebf1;border-radius:12px;overflow:hidden}
+body.ifpasp-portal-only #dashboard th{background:#f2f5f9;color:#334b67;text-transform:uppercase;font-size:11px;letter-spacing:.07em}
+body.ifpasp-portal-only #dashboard th,body.ifpasp-portal-only #dashboard td{padding:13px 15px;border-bottom:1px solid #e9edf2;text-align:left}
+body.ifpasp-portal-only #dashboard .card,body.ifpasp-portal-only #dashboard .stat-card,body.ifpasp-portal-only #dashboard [class*="card"]{border-radius:13px}
+body.ifpasp-portal-only #dashboard #studentView{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+body.ifpasp-portal-only #dashboard #studentView h2,body.ifpasp-portal-only #dashboard #studentView h3{grid-column:1/-1}
+body.ifpasp-portal-only #dashboard #studentView p,body.ifpasp-portal-only #dashboard #studentView .info-item{background:#f7f9fc;border:1px solid #e8edf3;border-radius:10px;padding:16px;margin:0}
+body.ifpasp-portal-only #dashboard #studentView strong{display:block;color:#6b7b90;font-size:11px;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}
+body.ifpasp-portal-only #dashboard #studentView #studentFiliere,body.ifpasp-portal-only #dashboard #studentView #studentTrack,body.ifpasp-portal-only #dashboard #studentView #studentLevel,body.ifpasp-portal-only #dashboard #studentView #studentStatus{font-weight:700;color:#16385f}
+@media(max-width:700px){body.ifpasp-portal-only #dashboard{width:calc(100% - 24px);margin:18px auto 42px!important}body.ifpasp-portal-only #dashboard #studentView{grid-template-columns:1fr}body.ifpasp-portal-only #dashboard #studentView h2,body.ifpasp-portal-only #dashboard #studentView h3{grid-column:auto}body.ifpasp-portal-only #dashboard #adminView,body.ifpasp-portal-only #dashboard #studentView{padding:18px;border-radius:14px}body.ifpasp-portal-only #dashboard table{display:block;overflow-x:auto}}
+`;
 document.head.appendChild(css);
 const makeAccessLink=(id,cls="")=>{let a=document.getElementById(id);if(!a){a=document.createElement("a");a.id=id;a.href="#espace";a.textContent="Inscription / Connexion";a.className=cls;}return a;};
 document.getElementById("studentAccessTop")?.remove();
