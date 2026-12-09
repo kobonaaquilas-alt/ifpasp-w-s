@@ -1,9 +1,9 @@
 (() => {
 const oldRoot=document.getElementById("ifpasp-public-site");
-if(oldRoot) oldRoot.remove();
 const oldPortal=document.getElementById("espace");
 const oldAuth=document.getElementById("authBox");
 const oldDash=document.getElementById("dashboard");
+if(oldRoot) oldRoot.remove();
 const legacy=Array.from(document.body.children).filter(e=>!["SCRIPT","STYLE"].includes(e.tagName));
 const D=[
 ["Secrétariat et comptabilité","📊","photo-1454165804606-c3d57bc86b40","Organisation administrative, gestion comptable, fiscalité et fonctions de direction.",["Secrétariat de Direction","Secrétariat-Comptabilité","Comptabilité-Fiscalité","Secrétariat juridique et administratif","Comptabilité bancaire et financière","Comptabilité et Gestion des Entreprises"]],
@@ -152,7 +152,7 @@ root.innerHTML=`
 <div class="portal-slot" id="espace"><div class="wrap"><h2>Espace étudiant et administration</h2><p class="lead">Connectez-vous à votre espace personnel.</p></div></div>
 `;
 document.body.appendChild(root);
-legacy.forEach(el=>{if(el!==root)el.style.display="none";});
+legacy.forEach(el=>el.remove());
 document.body.classList.add("ifpasp-modern-site");
 const slot=root.querySelector("#espace");
 if(oldAuth)slot.appendChild(oldAuth);
