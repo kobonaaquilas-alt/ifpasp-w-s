@@ -97,6 +97,39 @@ function addPortalVisual(view,kind){
  hero.insertAdjacentElement("afterend",cards);
 }
 
+
+/* Identité visuelle renforcée — référence universitaire internationale */
+css.textContent += `
+body.ifpasp-portal-only{background:#eef1f5!important;color:#172b43!important;font-family:Inter,"Segoe UI",Arial,sans-serif!important}
+body.ifpasp-portal-only #dashboard{max-width:1500px!important;width:calc(100% - 56px)!important;margin:30px auto 72px!important}
+body.ifpasp-portal-only #dashboard:before{content:"INSTITUT DE FORMATION PROFESSIONNELLE EN ARTS ET SCIENCES PLURIDISCIPLINAIRES";display:block;padding:0 0 17px;margin-bottom:22px;border-bottom:1px solid #d6dde6;color:#64758a;font-size:10px;font-weight:800;letter-spacing:.19em}
+body.ifpasp-portal-only #dashboard #welcomeName{font-family:Georgia,"Times New Roman",serif!important;font-size:clamp(25px,3vw,38px)!important;font-weight:500!important;letter-spacing:-.04em;color:#102d4b!important}
+body.ifpasp-portal-only #dashboard #welcomeEmail{display:block;margin-top:5px;color:#748397!important}
+body.ifpasp-portal-only #dashboard #logoutBtn{float:right;margin-top:4px;border-radius:3px!important;text-transform:uppercase;font-size:10px;letter-spacing:.1em}
+body.ifpasp-portal-only #dashboard #adminView,body.ifpasp-portal-only #dashboard #studentView{border:0!important;border-radius:2px!important;padding:0!important;margin-top:26px!important;background:transparent!important;box-shadow:none!important}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{min-height:290px!important;border-radius:2px!important;padding:clamp(24px,4vw,48px)!important;margin-bottom:24px!important;background:#102d4b!important}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero:after{background:linear-gradient(90deg,rgba(8,28,49,.96) 0%,rgba(8,28,49,.79) 48%,rgba(8,28,49,.18) 100%)!important}
+body.ifpasp-portal-only #dashboard .ifpasp-hero-kicker{color:#d5b56c!important;font-size:10px!important;letter-spacing:.22em!important}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero h2{font-family:Georgia,"Times New Roman",serif!important;font-size:clamp(30px,4vw,48px)!important;font-weight:400!important;line-height:1.08!important;max-width:640px;letter-spacing:-.035em!important}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero p{font-size:15px!important;max-width:560px!important;color:#e4eaf0!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:1px!important;background:#dce2e9!important;border:1px solid #dce2e9!important;margin:0 0 36px!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card{position:relative;min-height:155px!important;padding:22px!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card:after{content:"↗";position:absolute;right:18px;top:18px;color:#a58a51;font-size:18px}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-icon{width:42px!important;height:42px!important;border-radius:50%!important;background:#f2eee4!important;color:#8b713d!important;font-size:19px!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card strong{font-family:Georgia,"Times New Roman",serif!important;font-size:18px!important;font-weight:500!important;color:#132f4d!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card small{font-size:12px!important;color:#738195!important}
+body.ifpasp-portal-only #dashboard #adminView>h2,body.ifpasp-portal-only #dashboard #studentView>h2{font-family:Georgia,"Times New Roman",serif!important;font-size:29px!important;font-weight:400!important;border-bottom:1px solid #dce2e9;padding:0 0 15px!important;margin:28px 0 20px!important}
+body.ifpasp-portal-only #dashboard #adminView>*,body.ifpasp-portal-only #dashboard #studentView>*{max-width:100%}
+body.ifpasp-portal-only #dashboard #studentView>p{background:#fff!important;border:1px solid #e0e5eb!important;border-left:3px solid #b99b5b!important;border-radius:0!important;padding:20px!important;min-height:84px}
+body.ifpasp-portal-only #dashboard #studentView strong{color:#8a754b!important;letter-spacing:.13em!important;font-size:10px!important}
+body.ifpasp-portal-only #dashboard button:not(#logoutBtn){background:#12365d!important;border:1px solid #12365d!important;border-radius:2px!important}
+body.ifpasp-portal-only #dashboard table{border:1px solid #dfe5ec!important;border-radius:2px!important;box-shadow:0 8px 24px rgba(17,42,69,.035)}
+body.ifpasp-portal-only #dashboard th{background:#f1f3f6!important;color:#52657c!important;font-size:10px!important;letter-spacing:.12em!important}
+body.ifpasp-portal-only #dashboard th,body.ifpasp-portal-only #dashboard td{padding:16px!important}
+@media(max-width:800px){body.ifpasp-portal-only #dashboard{width:calc(100% - 28px)!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{min-height:245px!important}}
+@media(max-width:480px){body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{grid-template-columns:1fr 1fr!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card{min-height:140px!important;padding:14px!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card strong{font-size:15px!important}body.ifpasp-portal-only #dashboard .ifpasp-visual-hero h2{font-size:29px!important}}
+`;
+
 document.head.appendChild(css);
 const makeAccessLink=(id,cls="")=>{let a=document.getElementById(id);if(!a){a=document.createElement("a");a.id=id;a.href="#espace";a.textContent="Inscription / Connexion";a.className=cls;}return a;};
 document.getElementById("studentAccessTop")?.remove();
