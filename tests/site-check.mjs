@@ -1,0 +1,52 @@
+import { chromium } from "playwright";
+import fs from "node:fs/promises";
+
+const baseURL = process.env.SITE_URL || "https://ifpasp-w.aquinetpro.workers.dev/";
+const errors = [];
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+page.on("pageerror", error => errors.push("PAGEERROR: " + error.message));
+page.on("console", message => { if (message.type() === "error") errors.push("CONSOLE: " + message.text()); });
+
+try {
+  const response = await page.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 60000 });
+  if (!response || !response.ok()) throw new Error("Site HTTP non valide : " + (response?.status() ?? "aucune réponse"));
+  await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
+  await page.waitForTimeout(2500);
+
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  assert(await page.locator("#atouts").count() === 1, "Section Présentation absente");
+  assert(await page.locator("#formations").count() === 1, "Section Formations absente");
+  assert(await page.locator("#inscription").count() === 1, "Section Inscription absente");
+  assert(await page.locator(".domain").count() === 11, "Le nombre de domaines de formation n'est pas égal à 11");
+  assert(await page.locator(".modules li").count() === 47, "Le nombre de modules n'est pas égal à 47");
+  assert(await page.locator(".price-wrap tbody tr").count() === 47, "Le tableau tarifaire ne contient pas les 47 lignes attendues");
+  assert(await page.locator("#ifpasp-application").count() === 1, "Formulaire d'inscription absent");
+  assert(await page.locator("#ifpasp-domain option").count() === 12, "Les 11 domaines ne sont pas proposés dans le formulaire");
+  assert(await page.locator("#espace").count() === 1, "Espace étudiant/administration absent");
+  assert(await page.locator("#authBox").count() === 1, "Interface de connexion/inscription non trouvée");
+  assert(await page.locator("#dashboard").count() === 1, "Conteneur du tableau de bord non trouvé");
+
+  await page.locator("#ifpasp-domain").selectOption("0");
+  assert(await page.locator("#ifpasp-module").isEnabled(), "Le choix du module ne s'active pas après le choix du domaine");
+  assert(await page.locator("#ifpasp-module option").count() === 7, "Les 6 modules du premier domaine ne sont pas chargés");
+
+  await page.screenshot({ path: "artifacts/ifpasp-desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await page.locator("#ifpasp-public-site .menu").click();
+  assert(await page.locator("#ifpasp-public-site nav").evaluate(el => el.classList.contains("open")), "Le menu mobile ne s'ouvre pas");
+  await page.screenshot({ path: "artifacts/ifpasp-mobile.png", fullPage: true });
+
+  if (errors.length) throw new Error("Erreurs JavaScript détectées :\n" + errors.join("\n"));
+  console.log("RÉUSSITE : site accessible, 3 sections, 11 domaines, 47 modules et tarifs, formulaire dynamique, espace de connexion et menu mobile.");
+} catch (error) {
+  await page.screenshot({ path: "artifacts/ifpasp-failure.png", fullPage: true }).catch(() => {});
+  console.error(error.stack || error);
+  if (errors.length) console.error(errors.join("\n"));
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}
