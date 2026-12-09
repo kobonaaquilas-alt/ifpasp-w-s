@@ -169,7 +169,7 @@ Object.entries(profileLabels).forEach(([key,label])=>{const value=application[ke
 profile.appendChild(profileGrid);
 if(!Object.keys(application).length){const empty=document.createElement("p");empty.textContent="Vos renseignements détaillés apparaîtront ici après votre inscription.";profile.appendChild(empty);}
 addPortalVisual($("adminView"),"admin");addPortalVisual($("studentView"),"student");$("espace")?.scrollIntoView({behavior:"smooth",block:"start"});}
-loginForm?.addEventListener("submit",async e=>{e.preventDefault();const btn=loginForm.querySelector('[type=submit]');btn.disabled=true;say("Connexion en cours…");try{const c=await client();const {data,error}=await c.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});if(error)throw error;await dashboard(data.user);}catch(err){say(err.message||"Connexion impossible. Vérifiez vos identifiants.",true);}finally{btn.disabled=false;}});
+loginForm?.addEventListener("submit",async e=>{e.preventDefault();const btn=loginForm.querySelector('[type=submit]');btn.disabled=true;say("Connexion en cours…");try{const c=await client();const {data,error}=await c.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});if(error)throw error;await dashboard(data.user);}catch(err){const message=String(err.message||"").toLowerCase();say(message.includes("invalid login credentials")?"Identifiants incorrects. Vérifiez votre e-mail et votre mot de passe, ou utilisez « Mot de passe oublié ».":(err.message||"Connexion impossible. Vérifiez vos identifiants."),true);}finally{btn.disabled=false;}});
 
 // Récupération du mot de passe
 if(box && !document.getElementById("ifpaspForgotPassword")){
@@ -208,7 +208,8 @@ window.addEventListener("ifpasp:student-registration",async event=>{
    student_application:application
   };
   const {data,error}=await c.auth.signUp({email,password,options:{data:metadata,emailRedirectTo:location.origin+"/#espace"}});
-  if(error)throw error;
+  if(error){const message=String(error.message||"").toLowerCase();if(error.code==="user_already_exists"||message.includes("already registered")||message.includes("already been registered"))throw new Error("Cette adresse e-mail est déjà associée à un compte. Utilisez Connexion ou « Mot de passe oublié ». Pour créer un compte étudiant distinct de l’administration, utilisez une autre adresse e-mail.");throw error;}
+  if(data.user?.identities?.length===0)throw new Error("Cette adresse e-mail est déjà associée à un compte. Utilisez Connexion ou « Mot de passe oublié ». Pour créer un compte étudiant distinct de l’administration, utilisez une autre adresse e-mail.");
   if(data.session&&data.user){await dashboard(data.user);notify("Inscription réussie. Votre profil étudiant est enregistré.");say("Inscription réussie. Votre profil étudiant est enregistré.");}
   else{notify("Compte créé et dossier enregistré. Consultez votre e-mail pour confirmer votre adresse, puis connectez-vous à votre espace étudiant.");say("Compte créé. Confirmez votre adresse e-mail pour vous connecter.");}
   form?.reset();
