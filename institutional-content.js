@@ -56,6 +56,7 @@ const css=[
 "@media(max-width:440px){#ifpasp-public-site .brand{min-width:0}#ifpasp-public-site .brand strong{font-size:14px}#ifpasp-public-site .brand small{font-size:7px}#ifpasp-public-site .seal{width:40px;height:40px}#ifpasp-public-site .hero h1{font-size:39px}#ifpasp-public-site .features{grid-template-columns:1fr}#ifpasp-public-site .steps{grid-template-columns:1fr}#ifpasp-public-site .foot-bottom{flex-direction:column}}"
 ].join("\n");
 const style=document.createElement("style");style.textContent=css;document.head.appendChild(style);
+const legacyNodes=Array.from(document.body.children).filter(e=>!["SCRIPT","STYLE"].includes(e.tagName));
 const root=document.createElement("div");root.id="ifpasp-public-site";
 root.innerHTML=[
 '<div class="topline"><div class="wrap"><span>📍 Kara–Tomdè, Préfecture de la Kozah · Togo</span><span class="top-extra">☎ <a href="tel:+22890005472">+228 90 00 54 72</a>　·　✉ <a href="mailto:institutaliama.tg@gmail.com">institutaliama.tg@gmail.com</a></span></div></div>',
@@ -86,6 +87,7 @@ if(oldPortal&&slot){
  if(oldDash)slot.appendChild(oldDash);
  oldPortal.hidden=true;oldPortal.style.display="none";
 }
+legacyNodes.forEach(el=>{if(el!==root)el.style.display="none";});
 document.body.classList.add("ifpasp-modern-site");
 root.querySelector("#ifpasp-year").textContent=new Date().getFullYear();
 const host=root.querySelector("#ifpasp-domains");
