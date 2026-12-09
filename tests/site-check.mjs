@@ -22,9 +22,16 @@ try {
   assert(await page.locator(".modules li").count() === 47, "Le nombre de modules n'est pas égal à 47");
   assert(await page.locator(".price-wrap tbody tr").count() === 47, "Le tableau tarifaire ne contient pas les 47 lignes attendues");
   assert(await page.locator("#ifpasp-application").count() === 1, "Formulaire d'inscription absent");
+  assert(await page.locator("#inscription").evaluate(el => el.hidden), "Le formulaire doit être masqué avant inscription");
+  await page.locator("#ifpasp-public-site .hero a").last().click();
+  assert(!(await page.locator("#inscription").evaluate(el => el.hidden)), "Le formulaire ne s’affiche pas après le clic sur Inscription");
   assert(await page.locator("#ifpasp-domain option").count() === 12, "Les 11 domaines ne sont pas proposés dans le formulaire");
   assert(await page.locator("#espace").count() === 1, "Espace étudiant/administration absent");
   assert(await page.locator("#authBox").count() === 1, "Interface de connexion/inscription non trouvée");
+  assert(await page.locator("#ifpasp-public-site .hero #authBox").count() === 1, "Connexion/inscription absente de la première page");
+  assert(await page.locator("#ifpasp-public-site .brand img.institution-logo").getAttribute("src") === "/assets/logo-ifpaspw.jpg", "Logo officiel absent");
+  assert((await page.locator("#ifpasp-public-site #atouts").evaluate(el => getComputedStyle(el).backgroundImage)).includes("/assets/affiche-filieres.webp"), "Image de fond absente des sections claires");
+  assert(await page.locator("#ifpasp-public-site .domain img").count() === 11, "Les images des domaines ont été supprimées");
   assert(await page.locator("#dashboard").count() === 1, "Conteneur du tableau de bord non trouvé");
 
   await page.locator("#ifpasp-domain").selectOption("0");
