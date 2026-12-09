@@ -153,6 +153,41 @@ const fb=$("filiereChoices"), fi=$("filiere"), ps=$("parcours"), tp=$("trackPane
 if(fb&&fi&&!fb.dataset.ready){fb.dataset.ready="1";Object.keys(TRACKS).forEach(name=>{const b=document.createElement("button");b.type="button";b.className="filiere-choice";b.textContent=name;b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>{fi.value=name;fb.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));if(ps){ps.innerHTML='<option value="">Choisissez votre parcours</option>';TRACKS[name].forEach(t=>{const o=document.createElement("option");o.value=t;o.textContent=t;ps.appendChild(o);});}tp?.classList.remove("hidden");});fb.appendChild(b);});}
 let clientPromise;
 const client=()=>clientPromise||(clientPromise=new Promise((resolve,reject)=>{const opts={auth:{flowType:"implicit",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}};if(window.supabase?.createClient)return resolve(window.supabase.createClient(URL,KEY,opts));const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";s.onload=()=>window.supabase?.createClient?resolve(window.supabase.createClient(URL,KEY,opts)):reject(Error("Service d’authentification indisponible."));s.onerror=()=>reject(Error("Impossible de charger le service de connexion."));document.head.appendChild(s);}));
+
+function scheduleFeedback(form,text,bad=false){
+ let node=form.querySelector(".ifpasp-schedule-feedback");
+ if(!node){node=document.createElement("p");node.className="ifpasp-schedule-feedback";node.setAttribute("role","status");node.style.cssText="grid-column:1/-1;margin:8px 0;font-weight:700;color:#087b68";form.appendChild(node);}
+ node.textContent=text;node.style.color=bad?"#a32222":"#087b68";
+}
+function bindScheduleForm(id,kind){
+ const form=$(id);if(!form||form.dataset.ifpaspScheduleBound)return;
+ form.dataset.ifpaspScheduleBound="1";
+ form.addEventListener("submit",async e=>{
+  e.preventDefault();e.stopImmediatePropagation();
+  const button=form.querySelector('[type="submit"]');if(button)button.disabled=true;
+  try{
+   const c=await client(),{data:{user}}=await c.auth.getUser();
+   if(!user)throw Error("Connectez-vous avec le compte administrateur.");
+   const {data:p,error:profileError}=await c.from("profiles").select("role").eq("id",user.id).maybeSingle();
+   if(profileError)throw profileError;
+   if(p?.role!=="admin")throw Error("Seul l’administrateur peut programmer un cours ou un examen.");
+   let record;
+   if(kind==="course"){
+    record={title:$("courseTitle").value.trim(),filiere:$("courseFiliere").value||null,study_level:$("courseLevel").value.trim()||null,scheduled_at:$("courseDate").value?new Date($("courseDate").value).toISOString():null,meeting_url:$("courseUrl").value.trim()||null,description:$("courseDescription").value.trim()||null,is_published:$("coursePublish").checked};
+   }else{
+    record={title:$("examTitle").value.trim(),filiere:$("examFiliere").value||null,study_level:$("examLevel").value.trim()||null,scheduled_at:$("examDate").value?new Date($("examDate").value).toISOString():null,duration_minutes:Number($("examDuration").value)||null,instructions:$("examInstructions").value.trim()||null,is_published:$("examPublish").checked};
+   }
+   const table=kind==="course"?"online_courses":"online_exams";
+   const {error}=await c.from(table).insert(record);if(error)throw error;
+   form.reset();scheduleFeedback(form,kind==="course"?"Cours enregistré. Il apparaît maintenant dans la programmation.":"Examen enregistré. Il apparaît maintenant dans la programmation.");
+   await loadAcademicActivities(c,p,true);
+  }catch(err){scheduleFeedback(form,err.message||"Enregistrement impossible.",true);}
+  finally{if(button)button.disabled=false;}
+ },true);
+}
+bindScheduleForm("courseForm","course");
+bindScheduleForm("examForm","exam");
+
 const recoveryParams=new URLSearchParams(location.search), recoveryHash=new URLSearchParams(location.hash.slice(1));
 const recoveryMode=recoveryParams.has("recovery")||recoveryParams.has("code")||recoveryHash.get("type")==="recovery"||recoveryHash.has("access_token");
 function isolateRecoveryPage(target){if(!recoveryMode||!target)return;let node=target;while(node&&node!==document.body){const parent=node.parentElement;if(!parent)break;Array.from(parent.children).forEach(sibling=>{if(sibling!==node){sibling.hidden=true;sibling.setAttribute("data-ifpasp-recovery-hidden","1");}});node=parent;}target.hidden=false;target.classList.remove("hidden");document.body.classList.add("ifpasp-recovery-only");}
