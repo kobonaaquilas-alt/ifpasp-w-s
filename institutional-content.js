@@ -105,14 +105,6 @@ style.textContent += `
 #ifpasp-public-site #inscription[hidden]{display:none!important}
 @media(max-width:800px){#ifpasp-public-site .hero .wrap{grid-template-columns:1fr;gap:26px;padding:44px 0}#ifpasp-public-site .hero{min-height:0}#ifpasp-public-site #authBox{max-width:560px;padding:22px}}
 @media(max-width:680px){#ifpasp-public-site .hero .wrap{padding:42px 0}#ifpasp-public-site .brand .institution-logo{width:48px;height:48px}#ifpasp-public-site #authBox{padding:18px}}
-/* Reprendre la même affiche en fond des sections claires ; les photos des filières restent intactes. */
-#ifpasp-public-site .section:not(.dark),
-#ifpasp-public-site .portal-slot{
- background-image:linear-gradient(rgba(255,255,255,.78),rgba(255,255,255,.78)),url("/assets/affiche-filieres.webp");
- background-position:center;
- background-size:cover;
- background-repeat:no-repeat;
-}
 `;
 document.head.appendChild(style);
 const root=document.createElement("div");root.id="ifpasp-public-site";
