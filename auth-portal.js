@@ -81,19 +81,27 @@ function addPortalVisual(view,kind){
  hero.append(img,copy);view.insertBefore(hero,view.firstChild);
  const cards=document.createElement("div");cards.className="ifpasp-quick-grid";
  const entries=admin?[
-  ["♙","Étudiants inscrits","Consulter les dossiers et les inscriptions","Étudiants inscrits"],
-  ["▤","Matières","Organiser les matières et les affectations","Ajouter une matière"],
-  ["▣","Cours en ligne","Programmer les contenus pédagogiques","Programmer un cours en ligne"],
-  ["✓","Examens","Préparer les évaluations en ligne","Programmer un examen en ligne"]
+  ["users","Étudiants inscrits","Consulter les dossiers et les inscriptions","Étudiants inscrits"],
+  ["book","Matières","Organiser les matières et les affectations","Ajouter une matière"],
+  ["play","Cours en ligne","Programmer les contenus pédagogiques","Programmer un cours en ligne"],
+  ["check","Examens","Préparer les évaluations en ligne","Programmer un examen en ligne"]
  ]:[
-  ["▤","Mon dossier","Consulter les informations de votre inscription","Bienvenue"],
-  ["▣","Mes matières","Retrouver les matières à composer","Matières à composer"],
-  ["▶","Cours en ligne","Accéder aux cours programmés","Cours en ligne"],
-  ["✓","Examens","Retrouver les évaluations disponibles","Examens en ligne"]
+  ["user","Mon dossier","Consulter les informations de votre inscription","Bienvenue"],
+  ["book","Mes matières","Retrouver les matières à composer","Matières à composer"],
+  ["play","Cours en ligne","Accéder aux cours programmés","Cours en ligne"],
+  ["check","Examens","Retrouver les évaluations disponibles","Examens en ligne"]
  ];
+ const iconPaths={
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/><path d="M8 7h8M8 11h7"/>',
+  play:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+  check:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3V1m8 2V1M8 11h8M8 15l2 2 5-5"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>'
+ };
+ const iconSvg=name=>'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(iconPaths[name]||iconPaths.book)+'</g></svg>';
  entries.forEach(([icon,title,desc,target])=>{
   const card=document.createElement("button");card.type="button";card.className="ifpasp-quick-card";
-  card.innerHTML='<span class="ifpasp-quick-icon" aria-hidden="true">'+icon+'</span><strong>'+title+'</strong><small>'+desc+'</small>';
+  card.innerHTML='<span class="ifpasp-quick-icon">'+iconSvg(icon)+'</span><strong>'+title+'</strong><small>'+desc+'</small>';
   card.addEventListener("click",()=>{
    const headings=Array.from(view.querySelectorAll("h2,h3,h4,strong"));
    const found=headings.find(el=>(el.textContent||"").trim().toLowerCase().includes(target.toLowerCase()));
@@ -136,6 +144,43 @@ body.ifpasp-portal-only #dashboard th,body.ifpasp-portal-only #dashboard td{padd
 @media(max-width:800px){body.ifpasp-portal-only #dashboard{width:calc(100% - 28px)!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{min-height:245px!important}}
 @media(max-width:480px){body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{grid-template-columns:1fr 1fr!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card{min-height:140px!important;padding:14px!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card strong{font-size:15px!important}body.ifpasp-portal-only #dashboard .ifpasp-visual-hero h2{font-size:29px!important}}
 `;
+
+
+/* Interface privée modernisée : palette académique contemporaine */
+body.ifpasp-portal-only{background:linear-gradient(135deg,#f4f7fb 0%,#edf2f8 55%,#f8fafc 100%)!important;color:#172b45!important}
+body.ifpasp-portal-only #dashboard{font-family:Inter,"Segoe UI",Arial,sans-serif!important}
+body.ifpasp-portal-only #dashboard:before{color:#637a94!important;border-color:#dce5ef!important}
+body.ifpasp-portal-only #dashboard #welcomeName{color:#123b63!important}
+body.ifpasp-portal-only #dashboard #logoutBtn{border-radius:9px!important;background:#fff!important;color:#36516e!important;border:1px solid #dbe5ef!important;padding:10px 16px!important;box-shadow:0 3px 10px rgba(25,55,90,.05)}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{border-radius:18px!important;min-height:270px!important;box-shadow:0 18px 45px rgba(17,47,80,.16);background:#12395f!important}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero:after{background:linear-gradient(100deg,rgba(7,28,51,.96),rgba(12,51,82,.78) 55%,rgba(8,37,63,.22))!important}
+body.ifpasp-portal-only #dashboard .ifpasp-hero-kicker{display:inline-flex;align-items:center;gap:9px;color:#a9e5df!important;letter-spacing:.18em!important}
+body.ifpasp-portal-only #dashboard .ifpasp-hero-kicker:before{content:"";width:25px;height:2px;background:#49c6b5;display:inline-block}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero h2{color:#fff!important;font-family:Inter,"Segoe UI",sans-serif!important;font-weight:750!important;letter-spacing:-.04em!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{gap:14px!important;background:transparent!important;border:0!important;margin-bottom:32px!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card{min-height:160px!important;padding:21px!important;border:1px solid #e1e9f2!important;border-radius:15px!important;background:#fff!important;box-shadow:0 5px 18px rgba(22,48,78,.045)!important;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card:hover{transform:translateY(-4px)!important;border-color:#b9d7df!important;box-shadow:0 14px 28px rgba(22,48,78,.10)!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card:after{content:"↗";right:17px;top:17px;color:#8ba2ba!important;font-size:17px}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-icon{width:48px!important;height:48px!important;border-radius:13px!important;background:linear-gradient(145deg,#e5f4f3,#eaf0fb)!important;color:#147c82!important;font-size:20px!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-icon svg{width:23px;height:23px;display:block}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card:nth-child(2) .ifpasp-quick-icon{background:#edf0ff!important;color:#5965bd!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card:nth-child(3) .ifpasp-quick-icon{background:#fff1e8!important;color:#c66c38!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card:nth-child(4) .ifpasp-quick-icon{background:#eaf7ef!important;color:#24845a!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card strong{font-family:Inter,"Segoe UI",sans-serif!important;font-size:15px!important;font-weight:750!important;color:#183b5d!important}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card small{font-size:12px!important;line-height:1.55!important;color:#71839a!important}
+body.ifpasp-portal-only #dashboard #adminView>h2,body.ifpasp-portal-only #dashboard #studentView>h2{font-family:Inter,"Segoe UI",sans-serif!important;font-weight:750!important;color:#173b5e!important;border-color:#e2eaf2!important}
+body.ifpasp-portal-only #dashboard #studentView>p{border:1px solid #e2eaf2!important;border-left:0!important;border-radius:12px!important;background:linear-gradient(145deg,#fff,#f8fbfd)!important;box-shadow:0 4px 14px rgba(22,48,78,.035)}
+body.ifpasp-portal-only #dashboard #studentView strong{color:#71869d!important}
+body.ifpasp-portal-only #dashboard #studentFiliere,body.ifpasp-portal-only #dashboard #studentTrack,body.ifpasp-portal-only #dashboard #studentLevel,body.ifpasp-portal-only #dashboard #studentStatus{color:#126f78!important}
+body.ifpasp-portal-only #dashboard button:not(#logoutBtn){background:linear-gradient(135deg,#174b70,#126f78)!important;border:1px solid #17677a!important;border-radius:9px!important;box-shadow:0 4px 12px rgba(18,87,111,.12)}
+body.ifpasp-portal-only #dashboard input,body.ifpasp-portal-only #dashboard select,body.ifpasp-portal-only #dashboard textarea{border-radius:10px!important;border-color:#d8e3ed!important;min-height:44px}
+body.ifpasp-portal-only #dashboard input:focus,body.ifpasp-portal-only #dashboard select:focus,body.ifpasp-portal-only #dashboard textarea:focus{outline:3px solid rgba(39,155,161,.14);border-color:#26999d!important}
+body.ifpasp-portal-only #dashboard table{border-radius:12px!important;border-color:#e2eaf2!important}
+body.ifpasp-portal-only #dashboard th{background:#edf3f8!important;color:#526d87!important}
+body.ifpasp-portal-only #dashboard td{color:#405873!important}
+body.ifpasp-portal-only #dashboard section[id^="ifpaspAdmin"],body.ifpasp-portal-only #dashboard section[id^="ifpaspStudent"]{border:1px solid #e1e9f2!important;border-radius:14px!important;box-shadow:0 7px 22px rgba(22,48,78,.045)!important}
+@media(max-width:800px){body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:520px){body.ifpasp-portal-only #dashboard{width:calc(100% - 24px)!important}body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{min-height:230px!important;padding:22px!important;border-radius:14px!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card{min-height:145px!important;padding:15px!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card strong{font-size:14px!important}}
 
 document.head.appendChild(css);
 const makeAccessLink=(id,cls="")=>{let a=document.getElementById(id);if(!a){a=document.createElement("a");a.id=id;a.href="#espace";a.textContent="Inscription / Connexion";a.className=cls;}return a;};
