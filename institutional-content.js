@@ -123,7 +123,7 @@ root.innerHTML=`
 <label>Sexe *<select name="sexe" required><option value="">Choisir</option><option>Masculin</option><option>Féminin</option></select></label>
 <label>Date de naissance *<input type="date" name="naissance" required></label><label>Lieu de naissance<input name="lieu_naissance"></label>
 <label>Nationalité<input name="nationalite"></label><label>Situation matrimoniale<input name="matrimoniale"></label>
-<label class="wide">Adresse de résidence<input name="adresse" required></label><label>Téléphone / WhatsApp *<input name="telephone" type="tel" required></label><label>Adresse e-mail<input name="email" type="email"></label>
+<label class="wide">Adresse de résidence<input name="adresse" required></label><label>Téléphone / WhatsApp *<input name="telephone" type="tel" required></label><label>Adresse e-mail *<input name="email" type="email" required autocomplete="email"></label><label>Mot de passe du compte étudiant *<input name="mot_de_passe" type="password" minlength="8" required autocomplete="new-password"></label><label>Confirmer le mot de passe *<input name="confirmation_mot_de_passe" type="password" minlength="8" required autocomplete="new-password"></label>
 <label>Personne à contacter en cas d’urgence<input name="urgence"></label><label>Téléphone de la personne à contacter<input name="tel_urgence" type="tel"></label>
 </div></fieldset>
 <fieldset><legend>Niveau d’études et situation professionnelle</legend><div class="fields">
@@ -145,7 +145,7 @@ root.innerHTML=`
 <label>Durée souhaitée (à la carte)<input name="duree_carte"></label><label>Nombre d’heures souhaité<input name="heures_carte" inputmode="numeric"></label>
 </div><p class="form-note">Les horaires et modalités retenus dépendent de l’organisation de la formation choisie.</p></fieldset>
 <label style="display:flex;align-items:flex-start;gap:10px;font-weight:500;margin:20px 0"><input type="checkbox" name="exactitude" required style="width:auto;min-height:0;margin-top:3px"> Je certifie l’exactitude des renseignements fournis. Je reconnais que mon admission dépend de la vérification de mon dossier et des conditions applicables à la formation choisie.</label>
-<button class="btn" type="submit">Transmettre ma demande sur WhatsApp　→</button><p class="form-note">Après ouverture de WhatsApp, vérifiez le récapitulatif puis appuyez sur « Envoyer ». La demande ne vaut pas admission définitive.</p>
+<button class="btn" type="submit">S’inscrire et créer mon compte étudiant　→</button><p class="form-note">Vos renseignements seront enregistrés dans votre profil étudiant. Un e-mail de confirmation pourra être nécessaire avant votre première connexion.</p>
 </form></div></section>
 </main>
 <footer><div class="wrap foot"><div><strong>IFPASP-W’s</strong><p>Institut de Formation Professionnelle<br>en Arts et Sciences Pluridisciplinaires</p><p>Se former aujourd’hui, réussir demain.<br>Des compétences pour bâtir votre avenir !</p></div><div><strong>Renseignements et inscriptions</strong><p>📍 Kara–Tomdè, route de Kétao, ancien JVA,<br>villa collée à la mosquée Aladji-Ankou.</p><p>📱 WhatsApp : +228 90 00 54 72<br>✉ institutaliama.tg@gmail.com</p><p>Agréments : arrêtés N°2025/158 et N°2025/163/METFPA/CAB/SE-CCCS</p></div></div></footer>
@@ -165,9 +165,13 @@ const domain=root.querySelector("#ifpasp-domain"),module=root.querySelector("#if
 domain.addEventListener("change",()=>{module.innerHTML='<option value="">Sélectionner un module</option>';module.disabled=!domain.value;if(domain.value!=="")D[Number(domain.value)][4].forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=m;module.appendChild(o);});});
 root.querySelector("#ifpasp-application").addEventListener("submit",e=>{
 e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;
-const fd=new FormData(form);const labels=[["Identité","identite"],["Sexe","sexe"],["Date de naissance","naissance"],["Lieu de naissance","lieu_naissance"],["Nationalité","nationalite"],["Situation matrimoniale","matrimoniale"],["Adresse","adresse"],["Téléphone","telephone"],["E-mail","email"],["Contact urgence","urgence"],["Téléphone urgence","tel_urgence"],["Diplôme","diplome"],["Année diplôme","annee_diplome"],["Établissement","etablissement"],["Profession","profession"],["Employeur","employeur"],["Situation","situation"],["Domaine","domaine"],["Module","module"],["Spécialité","specialite"],["Objectif professionnel","objectif"],["Format","format"],["Modalité","modalite"],["Horaire","horaire"],["Module à la carte","carte"],["Durée souhaitée","duree_carte"],["Nombre d’heures","heures_carte"]];
-const lines=["DEMANDE D’INSCRIPTION — IFPASP-W’s",""];for(const [label,key] of labels){let value=String(fd.get(key)||"").trim();if(key==="domaine"&&value!=="")value=D[Number(value)][0];if(value)lines.push(label+" : "+value);}
-window.open("https://wa.me/22890005472?text="+encodeURIComponent(lines.join("\n")),"_blank","noopener");
+const fd=new FormData(form);
+if(String(fd.get("mot_de_passe")||"").length<8){alert("Le mot de passe doit contenir au moins 8 caractères.");return;}
+if(fd.get("mot_de_passe")!==fd.get("confirmation_mot_de_passe")){alert("Les deux mots de passe ne correspondent pas.");return;}
+const application={};
+for(const [key,value] of fd.entries()){if(!["mot_de_passe","confirmation_mot_de_passe","exactitude"].includes(key))application[key]=String(value).trim();}
+application.domaine=D[Number(application.domaine)]?.[0]||application.domaine;
+window.dispatchEvent(new CustomEvent("ifpasp:student-registration",{detail:{email:String(fd.get("email")||"").trim(),password:String(fd.get("mot_de_passe")||""),application}}));
 });
 const authLink=document.createElement("a");authLink.href="#espace";authLink.className="btn";authLink.textContent="Connexion étudiant / administration";root.querySelector(".nav").appendChild(authLink);
 })();
