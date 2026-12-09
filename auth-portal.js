@@ -187,6 +187,7 @@ function renderAcademicList(view,id,title,items,type,isAdmin,error){
 }
 async function loadAcademicActivities(c,profile,isAdmin){
  const studentView=$("studentView"),adminView=$("adminView"),view=isAdmin?adminView:studentView;
+ if(!isAdmin)studentView?.querySelector(".extra-tiles")?.remove();
  const [courses,exams]=await Promise.all([
   c.from("online_courses").select("id,title,filiere,study_level,scheduled_at,meeting_url,description,is_published").order("scheduled_at",{ascending:true}),
   c.from("online_exams").select("id,title,filiere,study_level,scheduled_at,duration_minutes,instructions,is_published").order("scheduled_at",{ascending:true})
