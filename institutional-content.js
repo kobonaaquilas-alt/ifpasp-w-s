@@ -76,14 +76,16 @@ root.innerHTML=[
 '<footer><div class="wrap"><div class="foot-grid"><div><a class="brand" href="#accueil"><span class="seal">IF</span><span><strong style="color:#fff">IFPASP-W’s</strong><small style="color:#9eacbc">INSTITUT DE FORMATION PROFESSIONNELLE</small></span></a><p>Des compétences pour bâtir votre avenir.<br>Se former aujourd’hui, réussir demain.</p></div><div><h3>Navigation</h3><p><a href="#institut">L’Institut</a><br><a href="#formations">Nos formations</a><br><a href="#tarifs">Grille tarifaire</a><br><a href="#bourses">Bourses d’études</a><br><a href="#admission">Admissions</a></p></div><div><h3>Coordonnées</h3><p>Kara–Tomdè, route de Kétao, ancien JVA.<br><a href="tel:+22890005472">+228 90 00 54 72</a><br><a href="mailto:institutaliama.tg@gmail.com">institutaliama.tg@gmail.com</a></p><p>Agréments : 2025/158 et 2025/163 — METFPA</p></div></div><div class="foot-bottom"><span>© <span id="ifpasp-year"></span> IFPASP-W’s. Tous droits réservés.</span><span>Des compétences pour bâtir votre avenir !</span></div></div></footer>',
 '<section id="espace"><div class="wrap"><button class="close-auth" type="button">← Retour au site</button><div class="portal-heading"><div class="eyebrow">Portail sécurisé</div><h2>Votre espace IFPASP-W’s</h2><p>Créez votre compte étudiant ou connectez-vous pour retrouver votre espace personnel.</p></div></div></section>'
 ].join("");
-const previous=document.getElementById("espace");
-const oldAuth=document.getElementById("authBox")||document.getElementById("dashboard");
-let oldPortal=oldAuth?oldAuth.closest("#espace"):null;
-if(!oldPortal&&oldAuth){let n=oldAuth;while(n&&n.parentElement&&n.parentElement!==document.body)n=n.parentElement;if(n&&n.id==="espace")oldPortal=n;}
+const oldPortal=document.getElementById("espace");
+const oldAuth=document.getElementById("authBox");
+const oldDash=document.getElementById("dashboard");
 document.body.appendChild(root);
 const slot=root.querySelector("#espace");
-if(oldPortal&&slot){oldPortal.removeAttribute("id");oldPortal.id="ifpasp-auth-original";slot.appendChild(oldPortal);oldPortal.style.display="block";oldPortal.style.padding="0";oldPortal.style.background="transparent";oldPortal.id="espace";}
-if(previous&&previous!==oldPortal&&previous!==slot){previous.hidden=true;previous.style.display="none";}
+if(oldPortal&&slot){
+ if(oldAuth)slot.appendChild(oldAuth);
+ if(oldDash)slot.appendChild(oldDash);
+ oldPortal.hidden=true;oldPortal.style.display="none";
+}
 document.body.classList.add("ifpasp-modern-site");
 root.querySelector("#ifpasp-year").textContent=new Date().getFullYear();
 const host=root.querySelector("#ifpasp-domains");
