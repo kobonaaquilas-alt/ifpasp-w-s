@@ -41,6 +41,62 @@ body.ifpasp-portal-only #dashboard #studentView strong{display:block;color:#6b7b
 body.ifpasp-portal-only #dashboard #studentView #studentFiliere,body.ifpasp-portal-only #dashboard #studentView #studentTrack,body.ifpasp-portal-only #dashboard #studentView #studentLevel,body.ifpasp-portal-only #dashboard #studentView #studentStatus{font-weight:700;color:#16385f}
 @media(max-width:700px){body.ifpasp-portal-only #dashboard{width:calc(100% - 24px);margin:18px auto 42px!important}body.ifpasp-portal-only #dashboard #studentView{grid-template-columns:1fr}body.ifpasp-portal-only #dashboard #studentView h2,body.ifpasp-portal-only #dashboard #studentView h3{grid-column:auto}body.ifpasp-portal-only #dashboard #adminView,body.ifpasp-portal-only #dashboard #studentView{padding:18px;border-radius:14px}body.ifpasp-portal-only #dashboard table{display:block;overflow-x:auto}}
 `;
+
+/* Refonte visuelle des espaces privés : bandeaux illustrés et navigation rapide */
+css.textContent += `
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:220px;padding:28px 30px;margin:0 0 22px;border-radius:16px;overflow:hidden;background:#102f50;color:#fff}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,25,46,.94),rgba(7,25,46,.66) 52%,rgba(7,25,46,.12));z-index:-1}
+body.ifpasp-portal-only #dashboard .ifpasp-hero-copy{max-width:650px}
+body.ifpasp-portal-only #dashboard .ifpasp-hero-kicker{display:inline-flex;color:#d8e8f8;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;margin-bottom:12px}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero h2{color:#fff!important;font-family:Georgia,serif;font-size:clamp(25px,3vw,36px);margin:0 0 8px!important}
+body.ifpasp-portal-only #dashboard .ifpasp-visual-hero p{color:#e4edf6!important;margin:0;max-width:560px}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 26px}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card{display:flex;flex-direction:column;gap:9px;min-height:122px;padding:18px;border:1px solid #e5ebf2;border-radius:13px;background:linear-gradient(145deg,#fff,#f7f9fc);text-align:left;color:#173653;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card:hover{transform:translateY(-3px);border-color:#b9cce0;box-shadow:0 12px 26px rgba(15,38,66,.09)}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#eaf1f8;color:#173f70;font-size:19px}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card strong{font-size:14px;color:#163452}
+body.ifpasp-portal-only #dashboard .ifpasp-quick-card small{font-size:12px;line-height:1.45;color:#718096}
+body.ifpasp-portal-only #dashboard #adminView{display:block}
+body.ifpasp-portal-only #dashboard #studentView{display:block}
+body.ifpasp-portal-only #dashboard #studentView>p{display:block}
+@media(max-width:900px){body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{min-height:205px;padding:20px}.ifpasp-quick-grid{gap:10px!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card{min-height:110px;padding:14px}}
+`;
+function addPortalVisual(view,kind){
+ if(!view||view.querySelector(".ifpasp-visual-hero"))return;
+ const admin=kind==="admin";
+ const hero=document.createElement("div");hero.className="ifpasp-visual-hero";
+ const img=document.createElement("img");img.alt=admin?"Équipe en réunion pédagogique":"Étudiants sur un campus universitaire";img.loading="lazy";
+ img.src=admin?"https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1500&q=85":"https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1500&q=85";
+ const copy=document.createElement("div");copy.className="ifpasp-hero-copy";
+ copy.innerHTML=admin?'<span class="ifpasp-hero-kicker">IFPASP-W · ESPACE DE GESTION</span><h2>Le pilotage académique, en un seul espace.</h2><p>Suivez les dossiers, organisez les enseignements et coordonnez les activités pédagogiques de l’Institut.</p>':'<span class="ifpasp-hero-kicker">IFPASP-W · ESPACE ÉTUDIANT</span><h2>Votre parcours. Vos objectifs. Votre avenir.</h2><p>Retrouvez les informations de votre dossier et accédez à vos activités pédagogiques depuis votre espace personnel.</p>';
+ hero.append(img,copy);view.insertBefore(hero,view.firstChild);
+ const cards=document.createElement("div");cards.className="ifpasp-quick-grid";
+ const entries=admin?[
+  ["♙","Étudiants inscrits","Consulter les dossiers et les inscriptions","Étudiants inscrits"],
+  ["▤","Matières","Organiser les matières et les affectations","Ajouter une matière"],
+  ["▣","Cours en ligne","Programmer les contenus pédagogiques","Programmer un cours en ligne"],
+  ["✓","Examens","Préparer les évaluations en ligne","Programmer un examen en ligne"]
+ ]:[
+  ["▤","Mon dossier","Consulter les informations de votre inscription","Bienvenue"],
+  ["▣","Mes matières","Retrouver les matières à composer","Matières à composer"],
+  ["▶","Cours en ligne","Accéder aux cours programmés","Cours en ligne"],
+  ["✓","Examens","Retrouver les évaluations disponibles","Examens en ligne"]
+ ];
+ entries.forEach(([icon,title,desc,target])=>{
+  const card=document.createElement("button");card.type="button";card.className="ifpasp-quick-card";
+  card.innerHTML='<span class="ifpasp-quick-icon" aria-hidden="true">'+icon+'</span><strong>'+title+'</strong><small>'+desc+'</small>';
+  card.addEventListener("click",()=>{
+   const headings=Array.from(view.querySelectorAll("h2,h3,h4,strong"));
+   const found=headings.find(el=>(el.textContent||"").trim().toLowerCase().includes(target.toLowerCase()));
+   (found||view).scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  cards.appendChild(card);
+ });
+ hero.insertAdjacentElement("afterend",cards);
+}
+
 document.head.appendChild(css);
 const makeAccessLink=(id,cls="")=>{let a=document.getElementById(id);if(!a){a=document.createElement("a");a.id=id;a.href="#espace";a.textContent="Inscription / Connexion";a.className=cls;}return a;};
 document.getElementById("studentAccessTop")?.remove();
@@ -61,7 +117,7 @@ const recoveryParams=new URLSearchParams(location.search), recoveryHash=new URLS
 const recoveryMode=recoveryParams.has("recovery")||recoveryParams.has("code")||recoveryHash.get("type")==="recovery"||recoveryHash.has("access_token");
 function isolateRecoveryPage(target){if(!recoveryMode||!target)return;let node=target;while(node&&node!==document.body){const parent=node.parentElement;if(!parent)break;Array.from(parent.children).forEach(sibling=>{if(sibling!==node){sibling.hidden=true;sibling.setAttribute("data-ifpasp-recovery-hidden","1");}});node=parent;}target.hidden=false;target.classList.remove("hidden");document.body.classList.add("ifpasp-recovery-only");}
 async function ensureRecoverySession(c){let {data:{session}}=await c.auth.getSession();if(session)return session;const code=recoveryParams.get("code");if(code){const {data,error}=await c.auth.exchangeCodeForSession(code);if(error)throw error;if(data.session)return data.session;}const access_token=recoveryHash.get("access_token"),refresh_token=recoveryHash.get("refresh_token");if(access_token&&refresh_token){const {data,error}=await c.auth.setSession({access_token,refresh_token});if(error)throw error;if(data.session)return data.session;}throw Error("Lien de récupération invalide ou expiré. Demandez un nouveau lien.");}
-async function dashboard(user){const c=await client();const {data,error}=await c.from("profiles").select("email,role,last_name,first_names,filiere,parcours,study_level,enrollment_status").eq("id",user.id).maybeSingle();if(error)throw error;const p=data||{};box?.classList.add("hidden");$("dashboard")?.classList.remove("hidden");document.body.classList.add("ifpasp-portal-only");window.__ifpaspHidden=[];let portalNode=$("espace");while(portalNode&&portalNode!==document.body){const portalParent=portalNode.parentElement;if(!portalParent)break;Array.from(portalParent.children).forEach(child=>{if(child!==portalNode){window.__ifpaspHidden.push([child,child.hidden]);child.hidden=true;}});portalNode=portalParent;}$("welcomeName").textContent="Bienvenue, "+([p.first_names,p.last_name].filter(Boolean).join(" ")||user.email);$("welcomeEmail").textContent=user.email||"";const admin=p.role==="admin";$("adminView")?.classList.toggle("hidden",!admin);$("studentView")?.classList.toggle("hidden",admin);$("studentFiliere").textContent=p.filiere||"À compléter";$("studentTrack").textContent=p.parcours||"À compléter";$("studentLevel").textContent=p.study_level||"À compléter";$("studentStatus").textContent=p.enrollment_status==="validated"?"Inscription validée":"Dossier incomplet";$("espace")?.scrollIntoView({behavior:"smooth",block:"start"});}
+async function dashboard(user){const c=await client();const {data,error}=await c.from("profiles").select("email,role,last_name,first_names,filiere,parcours,study_level,enrollment_status").eq("id",user.id).maybeSingle();if(error)throw error;const p=data||{};box?.classList.add("hidden");$("dashboard")?.classList.remove("hidden");document.body.classList.add("ifpasp-portal-only");window.__ifpaspHidden=[];let portalNode=$("espace");while(portalNode&&portalNode!==document.body){const portalParent=portalNode.parentElement;if(!portalParent)break;Array.from(portalParent.children).forEach(child=>{if(child!==portalNode){window.__ifpaspHidden.push([child,child.hidden]);child.hidden=true;}});portalNode=portalParent;}$("welcomeName").textContent="Bienvenue, "+([p.first_names,p.last_name].filter(Boolean).join(" ")||user.email);$("welcomeEmail").textContent=user.email||"";const admin=p.role==="admin";$("adminView")?.classList.toggle("hidden",!admin);$("studentView")?.classList.toggle("hidden",admin);$("studentFiliere").textContent=p.filiere||"À compléter";$("studentTrack").textContent=p.parcours||"À compléter";$("studentLevel").textContent=p.study_level||"À compléter";$("studentStatus").textContent=p.enrollment_status==="validated"?"Inscription validée":"Dossier incomplet";addPortalVisual($("adminView"),"admin");addPortalVisual($("studentView"),"student");$("espace")?.scrollIntoView({behavior:"smooth",block:"start"});}
 loginForm?.addEventListener("submit",async e=>{e.preventDefault();const btn=loginForm.querySelector('[type=submit]');btn.disabled=true;say("Connexion en cours…");try{const c=await client();const {data,error}=await c.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});if(error)throw error;await dashboard(data.user);}catch(err){say(err.message||"Connexion impossible. Vérifiez vos identifiants.",true);}finally{btn.disabled=false;}});
 
 // Récupération du mot de passe
