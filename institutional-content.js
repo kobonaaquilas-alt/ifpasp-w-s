@@ -171,7 +171,9 @@ if(fd.get("mot_de_passe")!==fd.get("confirmation_mot_de_passe")){alert("Les deux
 const application={};
 for(const [key,value] of fd.entries()){if(!["mot_de_passe","confirmation_mot_de_passe","exactitude"].includes(key))application[key]=String(value).trim();}
 application.domaine=D[Number(application.domaine)]?.[0]||application.domaine;
-window.dispatchEvent(new CustomEvent("ifpasp:student-registration",{detail:{email:String(fd.get("email")||"").trim(),password:String(fd.get("mot_de_passe")||""),application}}));
+const submit=form.querySelector('[type="submit"]');if(submit)submit.disabled=true;const status=form.querySelector("#ifpasp-registration-status");if(status)status.textContent="Création de votre compte et enregistrement du dossier…";window.dispatchEvent(new CustomEvent("ifpasp:student-registration",{detail:{email:String(fd.get("email")||"").trim(),password:String(fd.get("mot_de_passe")||""),application}}));
 });
+root.querySelector("#ifpasp-application").insertAdjacentHTML("beforeend",'<p id="ifpasp-registration-status" class="form-note" role="status" aria-live="polite"></p>');
+window.addEventListener("ifpasp:registration-status",e=>{const status=root.querySelector("#ifpasp-registration-status"),button=root.querySelector("#ifpasp-application [type="submit"]");if(status)status.textContent=e.detail?.message||"";if(button)button.disabled=!!e.detail?.pending;});
 const authLink=document.createElement("a");authLink.href="#espace";authLink.className="btn";authLink.textContent="Connexion étudiant / administration";root.querySelector(".nav").appendChild(authLink);
 })();
