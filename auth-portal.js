@@ -189,8 +189,10 @@ window.addEventListener("ifpasp:student-registration",async event=>{
  const form=document.getElementById("ifpasp-application");
  const button=form?.querySelector('[type="submit"]');
  const {email,password,application}=event.detail||{};
- if(!email||!password||!application){say("Informations d’inscription incomplètes.",true);return;}
+ const notify=(message,pending=false)=>window.dispatchEvent(new CustomEvent("ifpasp:registration-status",{detail:{message,pending}}));
+ if(!email||!password||!application){notify("Informations d’inscription incomplètes.");say("Informations d’inscription incomplètes.",true);return;}
  if(button)button.disabled=true;
+ notify("Création du compte et enregistrement du dossier…",true);
  say("Création du compte et enregistrement de votre profil étudiant…");
  try{
   const c=await client();
@@ -207,10 +209,10 @@ window.addEventListener("ifpasp:student-registration",async event=>{
   };
   const {data,error}=await c.auth.signUp({email,password,options:{data:metadata,emailRedirectTo:location.origin+"/#espace"}});
   if(error)throw error;
-  if(data.session&&data.user){await dashboard(data.user);say("Inscription réussie. Votre profil étudiant est enregistré.");}
-  else{say("Compte créé et dossier enregistré. Consultez votre e-mail pour confirmer votre adresse, puis connectez-vous à votre espace étudiant.");}
+  if(data.session&&data.user){await dashboard(data.user);notify("Inscription réussie. Votre profil étudiant est enregistré.");say("Inscription réussie. Votre profil étudiant est enregistré.");}
+  else{notify("Compte créé et dossier enregistré. Consultez votre e-mail pour confirmer votre adresse, puis connectez-vous à votre espace étudiant.");say("Compte créé. Confirmez votre adresse e-mail pour vous connecter.");}
   form?.reset();
- }catch(err){say(err.message||"La création du compte a échoué.",true);}
+ }catch(err){notify(err.message||"La création du compte a échoué.");say(err.message||"La création du compte a échoué.",true);}
  finally{if(button)button.disabled=false;}
 });
 signupForm?.addEventListener("submit",async e=>{e.preventDefault();if(!signupForm.reportValidity())return;const btn=signupForm.querySelector('[type=submit]');btn.disabled=true;say("Création du compte et enregistrement du dossier…");try{if(!fi?.value)throw Error("Veuillez choisir une filière.");if(!ps?.value)throw Error("Veuillez choisir un parcours.");const c=await client(),email=$("contactEmail").value.trim();const metadata={last_name:$("lastName").value.trim(),first_names:$("firstNames").value.trim(),birth_date:$("birthDate").value,birth_place:$("birthPlace").value.trim(),gender:$("gender").value,phone:$("phone").value.trim(),whatsapp:$("whatsapp").value.trim(),address:$("address").value.trim(),nationality:$("nationality").value.trim(),email_contact:email,last_diploma:$("diploma").value.trim(),diploma_year:$("diplomaYear").value,filiere:fi.value,parcours:ps.value,study_level:$("studyLevel").value,academic_year:$("academicYear").value.trim()};const {data,error}=await c.auth.signUp({email,password:$("signupPassword").value,options:{data:metadata,emailRedirectTo:location.origin+"/#espace"}});if(error)throw error;if(data.session&&data.user){await dashboard(data.user);say("Compte créé. Votre dossier étudiant est enregistré.");}else{say("Compte créé. Consultez votre e-mail pour confirmer votre adresse avant de vous connecter.");tab("login");}}catch(err){say(err.message||"La création du compte a échoué.",true);}finally{btn.disabled=false;}});
