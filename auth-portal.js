@@ -147,6 +147,7 @@ body.ifpasp-portal-only #dashboard th,body.ifpasp-portal-only #dashboard td{padd
 
 
 /* Interface privée modernisée : palette académique contemporaine */
+css.textContent += `
 body.ifpasp-portal-only{background:linear-gradient(135deg,#f4f7fb 0%,#edf2f8 55%,#f8fafc 100%)!important;color:#172b45!important}
 body.ifpasp-portal-only #dashboard{font-family:Inter,"Segoe UI",Arial,sans-serif!important}
 body.ifpasp-portal-only #dashboard:before{color:#637a94!important;border-color:#dce5ef!important}
@@ -181,6 +182,7 @@ body.ifpasp-portal-only #dashboard td{color:#405873!important}
 body.ifpasp-portal-only #dashboard section[id^="ifpaspAdmin"],body.ifpasp-portal-only #dashboard section[id^="ifpaspStudent"]{border:1px solid #e1e9f2!important;border-radius:14px!important;box-shadow:0 7px 22px rgba(22,48,78,.045)!important}
 @media(max-width:800px){body.ifpasp-portal-only #dashboard .ifpasp-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:520px){body.ifpasp-portal-only #dashboard{width:calc(100% - 24px)!important}body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{min-height:230px!important;padding:22px!important;border-radius:14px!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card{min-height:145px!important;padding:15px!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card strong{font-size:14px!important}}
+`;
 
 document.head.appendChild(css);
 const makeAccessLink=(id,cls="")=>{let a=document.getElementById(id);if(!a){a=document.createElement("a");a.id=id;a.href="#espace";a.textContent="Inscription / Connexion";a.className=cls;}return a;};
