@@ -6,5 +6,6 @@ mv public/assets/affiche-formations.jpg public/assets/affiche-formations.webp
 mv public/assets/affiche-filieres.jpg public/assets/affiche-filieres.webp
 sed -i 's/affiche-formations\.jpg/affiche-formations.webp/g; s/affiche-filieres\.jpg/affiche-filieres.webp/g' public/index.html
 cp auth-portal.js public/auth-portal.js
+cp lms-portal.js public/lms-portal.js
 cp institutional-content.js public/institutional-content.js
-sed -i 's#</body>#<script defer src="/institutional-content.js"></script><script defer src="/auth-portal.js"></script></body>#' public/index.html
+sed -i 's#</body>#<script defer src="/institutional-content.js"></script><script defer src="/auth-portal.js"></script><script defer src="/lms-portal.js"></script></body>#' public/index.html
