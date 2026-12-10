@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+node --check auth-portal.js
+node --check institutional-content.js
+node --check lms-portal.js
 mkdir -p public
 unzip -o 'IFPASP-Ws-portail-final(2).zip' -d public
 mv public/assets/affiche-formations.jpg public/assets/affiche-formations.webp
