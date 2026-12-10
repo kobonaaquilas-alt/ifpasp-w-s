@@ -33,6 +33,13 @@ try {
   assert((await page.locator("#ifpasp-public-site #atouts").evaluate(el => getComputedStyle(el).backgroundImage)).includes("/assets/affiche-filieres.webp"), "Image de fond absente des sections claires");
   assert(await page.locator("#ifpasp-public-site .domain img").count() === 11, "Les images des domaines ont été supprimées");
   assert(await page.locator("#dashboard").count() === 1, "Conteneur du tableau de bord non trouvé");
+  assert(await page.locator('script[src="/auth-portal.js"]').count() === 1, "Module de connexion absent");
+  assert(await page.locator('script[src="/lms-portal.js"]').count() === 1, "Module de formation en ligne absent");
+  const lmsResponse = await page.request.get(new URL("/lms-portal.js", baseURL).toString());
+  assert(lmsResponse.ok(), "Le module LMS n'est pas accessible");
+  const lmsSource = await lmsResponse.text();
+  assert(lmsSource.includes("submit_training_assessment") && lmsSource.includes("submit_final_assessment"), "Les soumissions des évaluations et de l'examen final ne sont pas intégrées");
+  assert(lmsSource.includes("diploma_eligible") && lmsSource.includes("answer.required"), "La validation du diplôme ou le contrôle des bonnes réponses est absent");
 
   await page.locator("#ifpasp-domain").selectOption("0");
   assert(await page.locator("#ifpasp-module").isEnabled(), "Le choix du module ne s'active pas après le choix du domaine");
