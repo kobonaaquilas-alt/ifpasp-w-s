@@ -285,4 +285,34 @@ const submit=form.querySelector('[type="submit"]');if(submit)submit.disabled=tru
 root.querySelector("#ifpasp-application").insertAdjacentHTML("beforeend",'<p id="ifpasp-registration-status" class="form-note" role="status" aria-live="polite"></p>');
 window.addEventListener("ifpasp:registration-status",e=>{const status=root.querySelector("#ifpasp-registration-status"),button=root.querySelector('#ifpasp-application [type="submit"]');if(status)status.textContent=e.detail?.message||"";if(button)button.disabled=!!e.detail?.pending;});
 const authLink=document.createElement("a");authLink.href="#espace";authLink.className="btn";authLink.textContent="Connexion étudiant / administration";root.querySelector(".nav").appendChild(authLink);
+/* Correctif ciblé Android/WebView : restaurer les gestes tactiles natifs.
+   Le document reste défilable même si le navigateur mobile applique ses propres styles. */
+const mobileScrollFix=document.createElement("style");
+mobileScrollFix.id="ifpasp-mobile-scroll-fix";
+mobileScrollFix.textContent=`
+html,body{
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  height:auto!important;
+  min-height:100%!important;
+  touch-action:pan-y pinch-zoom!important;
+  overscroll-behavior-y:auto!important;
+}
+body{
+  -webkit-overflow-scrolling:touch!important;
+}
+#ifpasp-public-site{
+  touch-action:pan-y pinch-zoom!important;
+  overflow:visible!important;
+  min-height:100vh;
+}
+#ifpasp-public-site .hero,
+#ifpasp-public-site .section,
+#ifpasp-public-site footer,
+#ifpasp-public-site .portal-slot{
+  touch-action:pan-y pinch-zoom!important;
+}
+`;
+document.head.appendChild(mobileScrollFix);
+
 })();
