@@ -33,6 +33,9 @@ try {
   assert((await page.locator("#ifpasp-public-site #atouts").evaluate(el => getComputedStyle(el).backgroundImage)).includes("linear-gradient") || (await page.locator("#ifpasp-public-site #atouts").evaluate(el => getComputedStyle(el).backgroundImage)).includes("/assets/affiche-filieres.webp"), "Fond graphique de la section Présentation absent");
   assert(await page.locator("#ifpasp-public-site .domain img").count() === 11, "Les images des domaines ont été supprimées");
   assert(await page.locator("#dashboard").count() === 1, "Conteneur du tableau de bord non trouvé");
+  assert(await page.locator("#dashboard").evaluate(el => el.classList.contains("hidden")), "Le tableau de bord ne doit pas s'ouvrir automatiquement");
+  assert(!(await page.locator("body").evaluate(el => el.classList.contains("ifpasp-portal-only"))), "La page publique doit rester active avant connexion");
+
   assert(await page.locator('script[src="/auth-portal.js"]').count() === 1, "Module de connexion absent");
   assert(await page.locator('script[src="/lms-portal.js"]').count() === 1, "Module de formation en ligne absent");
   const lmsResponse = await page.request.get(new URL("/lms-portal.js", baseURL).toString());
@@ -42,6 +45,19 @@ try {
   assert(lmsSource.includes("diploma_eligible") && lmsSource.includes("answer.required"), "La validation du diplôme ou le contrôle des bonnes réponses est absent");
   assert(lmsSource.includes("downloadDiploma") && lmsSource.includes("Télécharger mon diplôme PDF"), "Le téléchargement du diplôme PDF est absent");
   assert(lmsSource.includes("uploadStudentFile") && lmsSource.includes("ifpasp-student-work") && lmsSource.includes("createSignedUrl"), "Le dépôt sécurisé et la consultation des travaux pratiques sont absents");
+
+  // Vérifier qu'un échec d'authentification ne masque jamais la page publique.
+  await page.locator("#loginEmail").fill("ifpasp-playwright-inexistant@example.com");
+  await page.locator("#loginPassword").fill("MotDePasse-Invalide-2026!");
+  await page.locator("#loginForm [type=submit]").click();
+  await page.waitForFunction(() => {
+    const message = document.querySelector("#portalMessage")?.textContent || "";
+    return /incorrect|impossible|vérifi|connexion/i.test(message) && !/Connexion en cours/i.test(message);
+  }, { timeout: 20000 });
+  assert(!(await page.locator("#ifpasp-public-site").evaluate(el => el.hidden)), "La page publique a été masquée après un échec de connexion");
+  assert(await page.locator("#dashboard").evaluate(el => el.classList.contains("hidden")), "Le tableau de bord doit rester masqué après un échec de connexion");
+  assert(!(await page.locator("body").evaluate(el => el.classList.contains("ifpasp-portal-only"))), "Le mode privé doit être désactivé après un échec de connexion");
+
 
   await page.locator("#ifpasp-domain").selectOption("0");
   assert(await page.locator("#ifpasp-module").isEnabled(), "Le choix du module ne s'active pas après le choix du domaine");
