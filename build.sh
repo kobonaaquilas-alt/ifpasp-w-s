@@ -11,4 +11,5 @@ sed -i 's/affiche-formations\.jpg/affiche-formations.webp/g; s/affiche-filieres\
 cp auth-portal.js public/auth-portal.js
 cp lms-portal.js public/lms-portal.js
 cp institutional-content.js public/institutional-content.js
-sed -i 's#</body>#<script defer src="/institutional-content.js"></script><script defer src="/auth-portal.js"></script><script defer src="/lms-portal.js"></script></body>#' public/index.html
+VERSION="$(git rev-parse --short HEAD)"
+sed -i "s#</body>#<script defer src=\"/institutional-content.js?v=${VERSION}\"></script><script defer src=\"/auth-portal.js?v=${VERSION}\"></script><script defer src=\"/lms-portal.js?v=${VERSION}\"></script></body>#" public/index.html
