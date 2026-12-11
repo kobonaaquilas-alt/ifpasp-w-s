@@ -98,14 +98,14 @@ async function downloadDiploma(program,score){
  pdf.setDrawColor(20,55,87);pdf.line(35,180,105,180);pdf.line(192,180,262,180);
  pdf.setFontSize(10);pdf.text('La Direction',70,186,{align:'center'});pdf.text('Le/la titulaire',227,186,{align:'center'});
  pdf.setFontSize(8);pdf.setTextColor(100,100,100);pdf.text('Document généré automatiquement par le portail IFPASP-W · Référence : '+user.id.slice(0,8).toUpperCase()+'-'+program.id.slice(0,8).toUpperCase(),w/2,197,{align:'center'});
- pdf.save('Diplome-IFPASP-W-'+name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf');
+ pdf.save('Diplome-IFPASP-W-'+name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf');
 }
 async function uploadStudentFile(file,userId,folder){
  if(!file)throw Error('Joignez le fichier demandé.');
  if(file.size>15*1024*1024)throw Error('Le fichier dépasse la limite de 15 Mo.');
  const allowed=['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','image/jpeg','image/png','image/webp','application/zip','text/plain'];
  if(!allowed.includes(file.type))throw Error('Format non accepté. Utilisez PDF, Word, Excel, PowerPoint, image, ZIP ou TXT.');
- const safe=file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-100)||'travail';
+ const safe=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-100)||'travail';
  const path=userId+'/'+folder+'/'+crypto.randomUUID()+'-'+safe;
  const {error}=await db.storage.from('ifpasp-student-work').upload(path,file,{contentType:file.type,upsert:false});
  if(error)throw error;
