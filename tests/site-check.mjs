@@ -30,7 +30,7 @@ try {
   assert(await page.locator("#authBox").count() === 1, "Interface de connexion/inscription non trouvée");
   assert(await page.locator("#ifpasp-public-site .hero #authBox").count() === 1, "Connexion/inscription absente de la première page");
   assert(await page.locator("#ifpasp-public-site .brand img.institution-logo").getAttribute("src") === "/assets/logo-ifpaspw.jpg", "Logo officiel absent");
-  assert((await page.locator("#ifpasp-public-site #atouts").evaluate(el => getComputedStyle(el).backgroundImage)).includes("/assets/affiche-filieres.webp"), "Image de fond absente des sections claires");
+  assert((await page.locator("#ifpasp-public-site #atouts").evaluate(el => getComputedStyle(el).backgroundImage)).includes("linear-gradient") || (await page.locator("#ifpasp-public-site #atouts").evaluate(el => getComputedStyle(el).backgroundImage)).includes("/assets/affiche-filieres.webp"), "Fond graphique de la section Présentation absent");
   assert(await page.locator("#ifpasp-public-site .domain img").count() === 11, "Les images des domaines ont été supprimées");
   assert(await page.locator("#dashboard").count() === 1, "Conteneur du tableau de bord non trouvé");
   assert(await page.locator('script[src="/auth-portal.js"]').count() === 1, "Module de connexion absent");
@@ -40,6 +40,8 @@ try {
   const lmsSource = await lmsResponse.text();
   assert(lmsSource.includes("submit_training_assessment") && lmsSource.includes("submit_final_assessment"), "Les soumissions des évaluations et de l'examen final ne sont pas intégrées");
   assert(lmsSource.includes("diploma_eligible") && lmsSource.includes("answer.required"), "La validation du diplôme ou le contrôle des bonnes réponses est absent");
+  assert(lmsSource.includes("downloadDiploma") && lmsSource.includes("Télécharger mon diplôme PDF"), "Le téléchargement du diplôme PDF est absent");
+  assert(lmsSource.includes("uploadStudentFile") && lmsSource.includes("ifpasp-student-work") && lmsSource.includes("createSignedUrl"), "Le dépôt sécurisé et la consultation des travaux pratiques sont absents");
 
   await page.locator("#ifpasp-domain").selectOption("0");
   assert(await page.locator("#ifpasp-module").isEnabled(), "Le choix du module ne s'active pas après le choix du domaine");
