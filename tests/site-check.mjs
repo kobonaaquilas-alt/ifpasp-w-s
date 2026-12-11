@@ -37,7 +37,7 @@ try {
   assert(documentScroll.rootOverflow === "auto", "Le document ne permet pas le défilement vertical.");
   assert(documentScroll.rootBehavior === "auto", "Le défilement animé est désactivé pour éviter les blocages mobiles.");
   assert(documentScroll.bodyPosition === "static", "Le corps de page est fixé et bloque le défilement.");
-  assert(documentScroll.bodyTouch.includes("pan-y"), "Le geste tactile vertical n'est pas autorisé.");
+  assert(documentScroll.bodyTouch !== "none", "Les gestes tactiles sont désactivés sur la page.");
 
   assert(await page.locator("#atouts").count() === 1, "Section Présentation absente");
   assert(await page.locator("#formations").count() === 1, "Section Formations absente");
@@ -95,9 +95,15 @@ try {
   assert(!["hidden", "clip"].includes(scrollStyles.htmlOverflow), "Le défilement vertical est bloqué sur html");
   assert(scrollStyles.bodyPosition !== "fixed", "Le corps de page est fixé et bloque le défilement");
   assert(scrollStyles.scrollHeight > scrollStyles.viewportHeight, "La page mobile ne possède pas de hauteur défilable");
-  await page.evaluate(() => window.scrollTo(0, 500));
-  await page.waitForTimeout(400);
-  assert(await page.evaluate(() => window.scrollY > 0), "Le défilement vertical ne fonctionne pas sur mobile");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 190, y: 760, id: 1 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 190, y: 300, id: 1 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(500);
+  assert(await page.evaluate(() => window.scrollY > 0), "Un vrai geste tactile vertical ne fait pas défiler la page mobile");
+  await touch.detach();
   const blockers = await page.evaluate(() => Array.from(document.querySelectorAll("body *")).filter(el => {
     const cs = getComputedStyle(el), r = el.getBoundingClientRect();
     return cs.position === "fixed" && cs.pointerEvents !== "none" && Number(cs.opacity || 1) > 0.05 && r.width >= innerWidth * 0.85 && r.height >= innerHeight * 0.85;
@@ -123,6 +129,11 @@ try {
   assert(!(await page.locator("#inscription").evaluate(el => el.hidden)), "Le formulaire d'inscription reste masqué après le clic");
   await page.locator('#ifpasp-application input[name="identite"]').fill("Test mobile");
   assert(await page.locator('#ifpasp-application input[name="identite"]').inputValue() === "Test mobile", "La saisie de texte est bloquée dans le formulaire mobile");
+  await page.locator("#loginTab").click();
+  await page.locator("#loginEmail").fill("connexion-mobile@example.com");
+  await page.locator("#loginPassword").fill("MotDePasseTest123");
+  assert(await page.locator("#loginEmail").inputValue() === "connexion-mobile@example.com", "Le champ e-mail de connexion est bloqué sur mobile");
+  assert(await page.locator("#loginPassword").inputValue() === "MotDePasseTest123", "Le champ mot de passe de connexion est bloqué sur mobile");
   await page.locator("#signupTab").click();
   await page.locator("#contactEmail").fill("test-mobile@example.com");
   assert(await page.locator("#contactEmail").inputValue() === "test-mobile@example.com", "La saisie dans le formulaire de création de compte est bloquée");
