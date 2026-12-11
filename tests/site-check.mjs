@@ -36,8 +36,8 @@ try {
   assert(await page.locator("#dashboard").evaluate(el => el.classList.contains("hidden")), "Le tableau de bord ne doit pas s'ouvrir automatiquement");
   assert(!(await page.locator("body").evaluate(el => el.classList.contains("ifpasp-portal-only"))), "La page publique doit rester active avant connexion");
 
-  assert(await page.locator('script[src="/auth-portal.js"]').count() === 1, "Module de connexion absent");
-  assert(await page.locator('script[src="/lms-portal.js"]').count() === 1, "Module de formation en ligne absent");
+  assert(await page.locator('script[src^="/auth-portal.js"]').count() === 1, "Module de connexion absent");
+  assert(await page.locator('script[src^="/lms-portal.js"]').count() === 1, "Module de formation en ligne absent");
   const lmsResponse = await page.request.get(new URL("/lms-portal.js", baseURL).toString());
   assert(lmsResponse.ok(), "Le module LMS n'est pas accessible");
   const lmsSource = await lmsResponse.text();
@@ -74,6 +74,23 @@ try {
   await page.evaluate(() => window.scrollTo(0, 500));
   await page.waitForTimeout(400);
   assert(await page.evaluate(() => window.scrollY > 0), "Le défilement vertical ne fonctionne pas sur mobile");
+  const blockers = await page.evaluate(() => Array.from(document.querySelectorAll("body *")).filter(el => {
+    const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+    return cs.position === "fixed" && cs.pointerEvents !== "none" && Number(cs.opacity || 1) > 0.05 && r.width >= innerWidth * 0.85 && r.height >= innerHeight * 0.85;
+  }).map(el => ({tag:el.tagName,id:el.id,className:String(el.className).slice(0,100),z:getComputedStyle(el).zIndex})));
+  assert(blockers.length === 0, "Un élément fixe invisible bloque les interactions : " + JSON.stringify(blockers));
+  const publicAnchors = await page.locator('#ifpasp-public-site a[href^="#"]').evaluateAll(nodes => nodes.map(a => a.getAttribute("href")).filter(h => h && h.length > 1));
+  for (const href of [...new Set(publicAnchors)]) {
+    const link = page.locator('#ifpasp-public-site a[href="' + href + '"]').first();
+    if (await link.count()) {
+      await link.click({ timeout: 5000 });
+      await page.waitForTimeout(100);
+      const state = await page.evaluate(() => ({ overflow:getComputedStyle(document.documentElement).overflowY, bodyPosition:getComputedStyle(document.body).position, scrollHeight:document.documentElement.scrollHeight, y:window.scrollY }));
+      assert(!["hidden","clip"].includes(state.overflow), "Le défilement est verrouillé après le clic " + href);
+      assert(state.bodyPosition !== "fixed", "Le corps devient fixe après le clic " + href);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+  }
   await page.locator("#ifpasp-public-site .menu").click();
   assert(await page.locator("#ifpasp-public-site nav").evaluate(el => el.classList.contains("open")), "Le menu mobile ne s'ouvre pas");
   await page.locator('#ifpasp-public-site nav a[href="#formations"]').click();
