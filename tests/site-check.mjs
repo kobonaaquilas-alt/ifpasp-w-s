@@ -94,6 +94,8 @@ try {
   }));
   assert(!["hidden", "clip"].includes(scrollStyles.htmlOverflow), "Le défilement vertical est bloqué sur html");
   assert(scrollStyles.bodyPosition !== "fixed", "Le corps de page est fixé et bloque le défilement");
+  assert(!["hidden", "clip"].includes(scrollStyles.bodyOverflow), "Le corps de page interdit le défilement vertical");
+  assert(scrollStyles.touchAction.includes("pan-y"), "Les gestes tactiles verticaux ne sont pas autorisés sur le corps de page");
   assert(scrollStyles.scrollHeight > scrollStyles.viewportHeight, "La page mobile ne possède pas de hauteur défilable");
   await page.evaluate(() => window.scrollTo(0, 0));
   const touch = await page.context().newCDPSession(page);
