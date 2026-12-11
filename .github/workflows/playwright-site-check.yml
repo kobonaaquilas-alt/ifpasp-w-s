@@ -24,6 +24,11 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+      - name: Vérifier la syntaxe JavaScript
+        run: |
+          node --check auth-portal.js
+          node --check institutional-content.js
+          node --check lms-portal.js
       - name: Préparer les captures
         run: mkdir -p artifacts
       - name: Tester le site publié
