@@ -53,7 +53,7 @@ try {
   await page.waitForFunction(() => {
     const message = document.querySelector("#portalMessage")?.textContent || "";
     return /incorrect|impossible|vérifi|connexion/i.test(message) && !/Connexion en cours/i.test(message);
-  }, { timeout: 20000 });
+  }, undefined, { timeout: 20000 });
   assert(!(await page.locator("#ifpasp-public-site").evaluate(el => el.hidden)), "La page publique a été masquée après un échec de connexion");
   assert(await page.locator("#dashboard").evaluate(el => el.classList.contains("hidden")), "Le tableau de bord doit rester masqué après un échec de connexion");
   assert(!(await page.locator("body").evaluate(el => el.classList.contains("ifpasp-portal-only"))), "Le mode privé doit être désactivé après un échec de connexion");
