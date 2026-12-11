@@ -105,7 +105,7 @@ function addPortalVisual(view,kind){
   card.addEventListener("click",()=>{
    const headings=Array.from(view.querySelectorAll("h2,h3,h4,strong"));
    const found=headings.find(el=>(el.textContent||"").trim().toLowerCase().includes(target.toLowerCase()));
-   (found||view).scrollIntoView({behavior:"smooth",block:"start"});
+   (found||view).scrollIntoView({behavior:"auto",block:"start"});
   });
   cards.appendChild(card);
  });
