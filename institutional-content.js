@@ -37,11 +37,11 @@ const image=id=>"https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=1000&
 const style=document.createElement("style");
 style.textContent=`
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap');
-:root{scroll-behavior:auto!important;overflow-y:auto!important;overscroll-behavior-y:auto!important;position:static!important;height:auto!important;max-height:none!important;touch-action:pan-y pinch-zoom!important}html{scroll-behavior:auto!important;overflow-y:auto!important;overscroll-behavior-y:auto!important;position:static!important;height:auto!important;max-height:none!important;touch-action:pan-y pinch-zoom!important}body{position:static!important;inset:auto!important;height:auto!important;min-height:100vh!important;max-height:none!important;overflow-y:visible!important;overflow-x:clip!important;overscroll-behavior-y:auto!important;touch-action:pan-y pinch-zoom!important}body.ifpasp-modern-site{position:static!important;inset:auto!important;height:auto!important;min-height:100vh!important;max-height:none!important;overflow-y:visible!important;overflow-x:clip!important;touch-action:pan-y pinch-zoom!important;margin:0;background:#fff;color:#1c2d40;font-family:'DM Sans',Arial,sans-serif}
+html{overflow-x:hidden!important;overflow-y:auto!important;scroll-behavior:auto!important}body{position:static!important;height:auto!important;min-height:100vh!important;max-height:none!important;overflow:visible!important;touch-action:auto!important}body.ifpasp-modern-site{position:static!important;height:auto!important;min-height:100vh!important;max-height:none!important;overflow:visible!important;touch-action:auto!important;margin:0;background:#fff;color:#1c2d40;font-family:'DM Sans',Arial,sans-serif}
 #ifpasp-public-site{--navy:#102d4d;--gold:#c4a36a;--muted:#68798b;--line:#e4e9ef;font-family:'DM Sans',Arial,sans-serif;color:#1d2e42;background:#fff}
 #ifpasp-public-site *{box-sizing:border-box}#ifpasp-public-site a{color:inherit;text-decoration:none}#ifpasp-public-site .wrap{width:min(1160px,calc(100% - 40px));margin:auto}
 #ifpasp-public-site .top{background:#102d4d;color:#eaf0f7;font-size:12px;padding:10px 0}#ifpasp-public-site .top .wrap{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
-#ifpasp-public-site header{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 5px 24px #102d4d0b}
+#ifpasp-public-site header{position:relative;top:auto;z-index:30;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 5px 24px #102d4d0b}
 #ifpasp-public-site .nav{min-height:78px;display:flex;align-items:center;justify-content:space-between;gap:20px}
 #ifpasp-public-site .brand{display:flex;align-items:center;gap:12px;color:var(--navy);font-weight:800}.seal{width:46px;height:46px;border:2px solid var(--gold);border-radius:50%;display:grid;place-items:center;font-family:Georgia;font-size:19px;color:var(--gold)}
 #ifpasp-public-site .brand small{display:block;font-size:9px;letter-spacing:1.1px;color:var(--muted);font-weight:700;margin-top:4px}
@@ -259,7 +259,7 @@ if(hero){while(hero.firstChild)heroCopy.appendChild(hero.firstChild);hero.append
 const registration=root.querySelector("#inscription");
 if(registration)registration.hidden=true;
 root.querySelectorAll('a[href="#inscription"]').forEach(link=>link.addEventListener("click",event=>{
- event.preventDefault();if(registration){registration.hidden=false;registration.scrollIntoView({behavior:"smooth",block:"start"});}
+ event.preventDefault();if(registration){registration.hidden=false;registration.scrollIntoView({behavior:"auto",block:"start"});}
 }));
 document.body.appendChild(root);
 legacy.forEach(el=>el.remove());
