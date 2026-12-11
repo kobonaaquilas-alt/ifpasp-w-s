@@ -3,10 +3,11 @@ import fs from "node:fs/promises";
 
 const baseURL = process.env.SITE_URL || "https://ifpasp-w.aquinetpro.workers.dev/";
 const errors = [];
+let expectingInvalidLoginResponse = false;
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
 page.on("pageerror", error => errors.push("PAGEERROR: " + error.message));
-page.on("console", message => { if (message.type() === "error") errors.push("CONSOLE: " + message.text()); });
+page.on("console", message => { if (message.type() === "error") { const text = message.text(); if (expectingInvalidLoginResponse && /status of 400/.test(text)) return; errors.push("CONSOLE: " + text); } });
 
 try {
   const response = await page.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -49,11 +50,13 @@ try {
   // Vérifier qu'un échec d'authentification ne masque jamais la page publique.
   await page.locator("#loginEmail").fill("ifpasp-playwright-inexistant@example.com");
   await page.locator("#loginPassword").fill("MotDePasse-Invalide-2026!");
+  expectingInvalidLoginResponse = true;
   await page.locator("#loginForm [type=submit]").click();
   await page.waitForFunction(() => {
     const message = document.querySelector("#portalMessage")?.textContent || "";
     return /incorrect|impossible|vérifi|connexion/i.test(message) && !/Connexion en cours/i.test(message);
   }, undefined, { timeout: 20000 });
+  expectingInvalidLoginResponse = false;
   assert(!(await page.locator("#ifpasp-public-site").evaluate(el => el.hidden)), "La page publique a été masquée après un échec de connexion");
   assert(await page.locator("#dashboard").evaluate(el => el.classList.contains("hidden")), "Le tableau de bord doit rester masqué après un échec de connexion");
   assert(!(await page.locator("body").evaluate(el => el.classList.contains("ifpasp-portal-only"))), "Le mode privé doit être désactivé après un échec de connexion");
