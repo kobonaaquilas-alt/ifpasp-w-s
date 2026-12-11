@@ -81,7 +81,7 @@ try {
   assert(blockers.length === 0, "Un élément fixe invisible bloque les interactions : " + JSON.stringify(blockers));
   const publicAnchors = await page.locator('#ifpasp-public-site a[href^="#"]').evaluateAll(nodes => nodes.map(a => a.getAttribute("href")).filter(h => h && h.length > 1));
   for (const href of [...new Set(publicAnchors)]) {
-    const link = page.locator('#ifpasp-public-site a[href="' + href + '"]').first();
+    const link = page.locator('#ifpasp-public-site a[href="' + href + '"]:visible').first();
     if (await link.count()) {
       await link.click({ timeout: 5000 });
       await page.waitForTimeout(100);
