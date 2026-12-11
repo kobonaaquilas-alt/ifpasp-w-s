@@ -74,8 +74,30 @@ try {
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
   await page.waitForTimeout(1500);
+  const scrollStyles = await page.evaluate(() => ({
+    htmlOverflow: getComputedStyle(document.documentElement).overflowY,
+    bodyOverflow: getComputedStyle(document.body).overflowY,
+    bodyPosition: getComputedStyle(document.body).position,
+    touchAction: getComputedStyle(document.body).touchAction,
+    scrollHeight: document.documentElement.scrollHeight
+  }));
+  assert(!["hidden", "clip"].includes(scrollStyles.htmlOverflow), "Le défilement vertical est bloqué sur html");
+  assert(scrollStyles.bodyPosition !== "fixed", "Le corps de page est fixé et bloque le défilement");
+  assert(scrollStyles.scrollHeight > window.innerHeight, "La page mobile ne possède pas de hauteur défilable");
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await page.waitForTimeout(400);
+  assert(await page.evaluate(() => window.scrollY > 0), "Le défilement vertical ne fonctionne pas sur mobile");
   await page.locator("#ifpasp-public-site .menu").click();
   assert(await page.locator("#ifpasp-public-site nav").evaluate(el => el.classList.contains("open")), "Le menu mobile ne s'ouvre pas");
+  await page.locator('#ifpasp-public-site nav a[href="#formations"]').click();
+  assert(!(await page.locator("#ifpasp-public-site nav").evaluate(el => el.classList.contains("open"))), "Le menu mobile ne se referme pas après sélection");
+  await page.locator('#ifpasp-public-site .hero a[href="#inscription"]').click();
+  assert(!(await page.locator("#inscription").evaluate(el => el.hidden)), "Le formulaire d'inscription reste masqué après le clic");
+  await page.locator('#ifpasp-application input[name="identite"]').fill("Test mobile");
+  assert(await page.locator('#ifpasp-application input[name="identite"]').inputValue() === "Test mobile", "La saisie de texte est bloquée dans le formulaire mobile");
+  await page.locator("#signupTab").click();
+  await page.locator("#contactEmail").fill("test-mobile@example.com");
+  assert(await page.locator("#contactEmail").inputValue() === "test-mobile@example.com", "La saisie dans le formulaire de création de compte est bloquée");
   await page.screenshot({ path: "artifacts/ifpasp-mobile.png", fullPage: true });
 
   if (errors.length) throw new Error("Erreurs JavaScript détectées :\n" + errors.join("\n"));
