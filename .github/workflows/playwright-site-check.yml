@@ -20,10 +20,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Installer Playwright
+      - name: Installer Playwright et Wrangler
         run: |
-          npm install --no-save playwright
+          npm install --no-save playwright wrangler
           npx playwright install --with-deps chromium
+      - name: Construire et publier le site sur Cloudflare
+        run: |
+          chmod +x build.sh
+          ./build.sh
+          npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: b716bd2a45cba401af1837e6dfab71cf
       - name: Vérifier la syntaxe JavaScript
         run: |
           node --check auth-portal.js
