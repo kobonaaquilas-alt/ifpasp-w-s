@@ -65,11 +65,12 @@ try {
     bodyOverflow: getComputedStyle(document.body).overflowY,
     bodyPosition: getComputedStyle(document.body).position,
     touchAction: getComputedStyle(document.body).touchAction,
-    scrollHeight: document.documentElement.scrollHeight
+    scrollHeight: document.documentElement.scrollHeight,
+    viewportHeight: window.innerHeight
   }));
   assert(!["hidden", "clip"].includes(scrollStyles.htmlOverflow), "Le défilement vertical est bloqué sur html");
   assert(scrollStyles.bodyPosition !== "fixed", "Le corps de page est fixé et bloque le défilement");
-  assert(scrollStyles.scrollHeight > window.innerHeight, "La page mobile ne possède pas de hauteur défilable");
+  assert(scrollStyles.scrollHeight > scrollStyles.viewportHeight, "La page mobile ne possède pas de hauteur défilable");
   await page.evaluate(() => window.scrollTo(0, 500));
   await page.waitForTimeout(400);
   assert(await page.evaluate(() => window.scrollY > 0), "Le défilement vertical ne fonctionne pas sur mobile");
