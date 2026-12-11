@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 
 const baseURL = process.env.SITE_URL || "https://ifpasp-w.aquinetpro.workers.dev/";
 const errors = [];
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
 page.on("pageerror", error => errors.push("PAGEERROR: " + error.message));
@@ -12,9 +13,32 @@ try {
   const response = await page.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 60000 });
   if (!response || !response.ok()) throw new Error("Site HTTP non valide : " + (response?.status() ?? "aucune réponse"));
   await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
-  await page.waitForTimeout(2500);
+  const expectedVersion = (process.env.GITHUB_SHA || "").slice(0, 7);
+  if (expectedVersion) {
+    const deadline = Date.now() + 180000;
+    let deployed = false;
+    while (Date.now() < deadline) {
+      const live = await page.request.get(baseURL);
+      const source = await live.text();
+      if (source.includes("institutional-content.js?v=" + expectedVersion)) { deployed = true; break; }
+      await page.waitForTimeout(5000);
+    }
+    assert(deployed, "La version " + expectedVersion + " n'est pas encore publiée sur le site.");
+    await page.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
+  }
+  await page.waitForTimeout(1500);
+  const documentScroll = await page.evaluate(() => ({
+    rootOverflow: getComputedStyle(document.documentElement).overflowY,
+    rootBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+    bodyPosition: getComputedStyle(document.body).position,
+    bodyTouch: getComputedStyle(document.body).touchAction
+  }));
+  assert(documentScroll.rootOverflow === "auto", "Le document ne permet pas le défilement vertical.");
+  assert(documentScroll.rootBehavior === "auto", "Le défilement animé est désactivé pour éviter les blocages mobiles.");
+  assert(documentScroll.bodyPosition === "static", "Le corps de page est fixé et bloque le défilement.");
+  assert(documentScroll.bodyTouch.includes("pan-y"), "Le geste tactile vertical n'est pas autorisé.");
 
-  const assert = (condition, message) => { if (!condition) throw new Error(message); };
   assert(await page.locator("#atouts").count() === 1, "Section Présentation absente");
   assert(await page.locator("#formations").count() === 1, "Section Formations absente");
   assert(await page.locator("#inscription").count() === 1, "Section Inscription absente");
