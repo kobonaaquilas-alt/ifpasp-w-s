@@ -5,6 +5,7 @@ let db, admin=false;
 const $=id=>document.getElementById(id);const safeUrl=v=>{try{const u=new URL(v);return ['https:','http:'].includes(u.protocol)?u.href:null;}catch{return null;}};
 const node=(tag,attrs={},children=[])=>{const n=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>{if(k==='text')n.textContent=v;else if(k==='class')n.className=v;else if(k==='style')n.style.cssText=v;else if(k.startsWith('on')&&typeof v==='function')n.addEventListener(k.slice(2),v);else if(v!==null&&v!==undefined)n.setAttribute(k,String(v));});(Array.isArray(children)?children:[children]).filter(Boolean).forEach(c=>n.append(c));return n;};
 const button=(text,fn,kind='primary')=>node('button',{type:'button',class:'lms-btn '+kind,onclick:fn},text);
+const jumpTo=target=>{if(!target)return;requestAnimationFrame(()=>{const top=target.getBoundingClientRect().top+window.scrollY-14;window.scrollTo({top:Math.max(0,top),behavior:'auto'});});};
 const note=(text,bad=false)=>node('p',{class:'lms-note'+(bad?' bad':''),text});
 const field=(label,control,full=false)=>node('label',{class:'lms-field'+(full?' full':'')},[node('span',{text:label}),control]);
 const input=(type='text',placeholder='',value='')=>node('input',{type,placeholder,value});
@@ -110,11 +111,12 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   try{
    if(id==='students')await studentDirectory(body);
    if(id==='subjects')await subjectManager(body);
-   if(id==='programs'||id==='exams'){const isExam=id==='exams',plural=isExam?'examens':'formations',workspace=node('div'),actions=node('div',{class:'lms-actions'});actions.append(button(isExam?'＋ Programmer un examen':'＋ Programmer une formation',()=>{workspace.replaceChildren();(isExam?standaloneExamManager:programManager)(workspace,'create');},'primary'));actions.append(button('Voir les '+plural+' programmés',()=>{workspace.replaceChildren();(isExam?examDirectory:programManager)(workspace,'list');},'secondary'));actions.append(button(isExam?'Examens rendus':'Évaluations de formation',()=>{workspace.replaceChildren();submissionQueue(workspace,isExam?'exam':'training');},'secondary'));body.append(actions,workspace);}
+   if(id==='programs'||id==='exams'){const isExam=id==='exams',plural=isExam?'examens':'formations',workspace=node('div'),actions=node('div',{class:'lms-actions'});actions.append(button(isExam?'＋ Programmer un examen':'＋ Programmer une formation',()=>{workspace.replaceChildren();(isExam?standaloneExamManager:programManager)(workspace,'create');jumpTo(workspace);},'primary'));actions.append(button('Voir les '+plural+' programmés',()=>{workspace.replaceChildren();(isExam?examDirectory:programManager)(workspace,'list');jumpTo(workspace);},'secondary'));actions.append(button(isExam?'Examens rendus':'Évaluations de formation',()=>{workspace.replaceChildren();submissionQueue(workspace,isExam?'exam':'training');jumpTo(workspace);},'secondary'));body.append(actions,workspace);}
    if(id==='claims')await claimManager(body);
    if(id==='reviews')await reviewQueue(body);
    if(id==='transcript')await transcriptTemplateManager(body);
-  }catch(e){body.append(note(e.message||'Chargement impossible.',true));}
+   jumpTo(view);
+  }catch(e){body.append(note(e.message||'Chargement impossible.',true));jumpTo(view);}
  }
  menu.forEach(m=>{const b=node('button',{type:'button',class:'lms-admin-tile tile-'+m.cls,onclick:()=>openView(m.id)},[
   node('span',{class:'tile-icon',text:m.icon}),
@@ -140,44 +142,77 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   ]);
   if(paperResult.error||manualResult.error)throw (paperResult.error||manualResult.error);
   const all=[...(paperResult.data||[]).map(x=>({...x,kind:'paper'})),...(manualResult.data||[]).map(x=>({...x,kind:'manual'}))];
-  if(!all.length){host.append(note(isExam?'Aucun examen rendu en attente de correction.':'Aucune évaluation de formation rendue en attente de correction.'));return;}
+  if(!all.length){host.append(note(isExam?'Aucun examen rendu pour le moment.':'Aucune évaluation de formation rendue pour le moment.'));return;}
   const ids=[...new Set(all.map(x=>x.student_id))],profiles=await db.from('profiles').select('id,last_name,first_names,email,filiere,parcours').in('id',ids);
-  if(profiles.error)throw profiles.error;const byId=new Map((profiles.data||[]).map(x=>[x.id,x]));
-  const groups=new Map();const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];[...catalog,...students.map(s=>s.filiere).filter(Boolean)].forEach(t=>{if(!groups.has(t))groups.set(t,[]);});for(const a of all){const p=byId.get(a.student_id)||{},track=p.filiere||'Filière non renseignée';if(!groups.has(track))groups.set(track,[]);groups.get(track).push({...a,profile:p});}
-  for(const [track,items] of [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr'))){
-   const group=node('details',{class:'lms-panel'});group.append(node('summary',{text:track+' · '+items.length+' copie(s) rendue(s)'}));if(!items.length){group.append(note('Aucune copie rendue pour cette filière.'));host.append(group);continue;}
-   for(const item of items){
-    const parent=isExam?(item.kind==='paper'?await db.from('final_exams').select('title').eq('id',item.final_exam_id).maybeSingle():await db.from('final_exams').select('title').eq('id',item.final_exam_id).maybeSingle()):await db.from('training_sessions').select('title,order_index').eq('id',item.session_id).maybeSingle();
-    const who=[item.profile.first_names,item.profile.last_name].filter(Boolean).join(' ')||item.profile.email||item.student_id;
-    const card=node('article',{class:'lms-card'});card.append(node('h4',{text:who}),node('p',{class:'lms-meta',text:(parent.data?.title||'Épreuve')+' · '+(item.profile.parcours||'')+' · Rendu le '+new Date(item.submitted_at).toLocaleString('fr-FR')}));
-    if(item.kind==='paper'){
-     if(item.submission_path){
-      const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(item.submission_path,3600);
-      if(signed.error)card.append(note('PDF inaccessible : '+signed.error.message,true));
-      else card.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger le PDF rendu ↗'})));
+  if(profiles.error)throw profiles.error;
+  const byId=new Map((profiles.data||[]).map(x=>[x.id,x]));
+  const groups=new Map();
+  const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];
+  [...catalog,...(profiles.data||[]).map(x=>x.filiere).filter(Boolean)].forEach(t=>{if(!groups.has(t))groups.set(t,new Map());});
+  for(const item of all){const profile=byId.get(item.student_id)||{},track=profile.filiere||'Filière non renseignée';if(!groups.has(track))groups.set(track,new Map());const studentsMap=groups.get(track);if(!studentsMap.has(item.student_id))studentsMap.set(item.student_id,{profile,items:[]});studentsMap.get(item.student_id).items.push(item);}
+  for(const [track,studentMap] of [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr'))){
+   const total=[...studentMap.values()].reduce((n,x)=>n+x.items.length,0);
+   const group=node('details',{class:'lms-panel'});
+   group.append(node('summary',{text:track+' · '+total+' copie(s) rendue(s) · '+studentMap.size+' étudiant(s)'}));
+   if(!studentMap.size){group.append(note('Aucune copie rendue dans cette filière.'));host.append(group);continue;}
+   for(const [studentId,entry] of [...studentMap.entries()].sort((a,b)=>(a[1].profile.last_name||'').localeCompare(b[1].profile.last_name||'','fr'))){
+    const who=[entry.profile.first_names,entry.profile.last_name].filter(Boolean).join(' ')||entry.profile.email||studentId;
+    const studentDetails=node('details',{class:'lms-student-group'});
+    studentDetails.append(node('summary',{text:who+' · '+entry.items.length+' copie(s)'}));
+    for(const item of entry.items){
+     const parent=isExam?await db.from('final_exams').select('id,title,exam_type').eq('id',item.final_exam_id).maybeSingle():await db.from('training_sessions').select('title,order_index').eq('id',item.session_id).maybeSingle();
+     const card=node('article',{class:'lms-card'});
+     card.append(node('h4',{text:parent.data?.title||'Épreuve'}),node('p',{class:'lms-meta',text:(entry.profile.parcours||'')+' · Rendu le '+new Date(item.submitted_at).toLocaleString('fr-FR')+' · '+(item.status==='pending_review'?'À corriger':'Corrigée')}));
+     let linkedSubjects=[];
+     if(isExam&&parent.data?.exam_type==='semester_end'){
+      const sr=await db.from('final_exam_subjects').select('subject_id,min_score,training_subjects(name)').eq('final_exam_id',item.final_exam_id);
+      if(sr.error)throw sr.error;linkedSubjects=(sr.data||[]).map(x=>({id:x.subject_id,name:x.training_subjects?.name||'Matière',min_score:Number(x.min_score)}));
+     }
+     if(item.kind==='paper'){
+      if(item.submission_path){
+       const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(item.submission_path,3600);
+       if(signed.error)card.append(note('PDF inaccessible : '+signed.error.message,true));
+       else card.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger la copie PDF ↗'})));
+      }
+     }else{
+      const table=isExam?'final_exam_questions':'training_questions',fk=isExam?'final_exam_id':'session_id';
+      const qs=await db.from(table).select('id,prompt,question_type,points').eq(fk,isExam?item.final_exam_id:item.session_id).in('question_type',['short_answer','file_upload']);
+      if(qs.error)throw qs.error;
+      for(const q of qs.data){
+       const val=String(item.answers?.[q.id]??'');card.append(node('p',{text:q.prompt}));
+       if(val.startsWith('storage:')){const bits=val.split(':');const signed=await db.storage.from(bits[1]).createSignedUrl(bits.slice(2).join(':'),3600);if(signed.error)card.append(note('Fichier inaccessible : '+signed.error.message,true));else card.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger la copie ↗'})));}
+       else card.append(node('p',{class:'lms-meta',text:'Réponse : '+val}));
+      }
      }
      if(item.status==='pending_review'){
-      const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';card.append(field('Donner la note à l’étudiant',grade));
-      card.append(button('Enregistrer la note et valider la correction',async()=>{const r=await db.rpc('review_paper_exam_attempt',{p_attempt_id:item.id,p_score:Number(grade.value)});if(r.error)message(card,r.error.message,true);else{message(card,'Note définitive : '+r.data.score+'/20 — '+(r.data.passed?'matière validée':'matière non validée'));await submissionQueue(host,kind);}},'primary'));
-     }else card.append(note('Copie corrigée · Note définitive : '+item.score+'/20 · '+(item.status==='passed'?'Matière validée':'Matière non validée')));
-    }else{
-     const table=isExam?'final_exam_questions':'training_questions',fk=isExam?'final_exam_id':'session_id',qs=await db.from(table).select('id,prompt,question_type,points').eq(fk,isExam?item.final_exam_id:item.session_id).in('question_type',['short_answer','file_upload']);
-     if(qs.error)throw qs.error;const max=qs.data.reduce((n,q)=>n+Number(q.points),0);
-     for(const q of qs.data){
-      const val=String(item.answers?.[q.id]??'');card.append(node('p',{text:q.prompt}));
-      if(val.startsWith('storage:')){const bits=val.split(':');const signed=await db.storage.from(bits[1]).createSignedUrl(bits.slice(2).join(':'),3600);if(signed.error)card.append(note('PDF inaccessible : '+signed.error.message,true));else card.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger le PDF rendu ↗'})));}
-      else card.append(node('p',{class:'lms-meta',text:'Réponse : '+val}));
+      if(linkedSubjects.length){
+       const grades=linkedSubjects.map(sub=>{const g=input('number','Note /20','0');g.min='0';g.max='20';g.step='.25';return {subject_id:sub.id,control:g,subject:sub};});
+       grades.forEach(g=>card.append(field(g.subject.name+' — note /20 (minimum '+g.subject.min_score+')',g.control)));
+       card.append(button('Enregistrer les notes de toutes les matières',async()=>{
+        const payload=grades.map(g=>({subject_id:g.subject_id,score:Number(g.control.value)}));
+        if(payload.some(x=>!Number.isFinite(x.score)||x.score<0||x.score>20))return message(card,'Chaque note doit être comprise entre 0 et 20.',true);
+        const reviewed=await db.rpc('review_semester_exam_attempt',{p_attempt_id:item.id,p_subject_scores:payload,p_paper:item.kind==='paper'});
+        if(reviewed.error)message(card,reviewed.error.message,true);else{message(card,'Notes enregistrées. Moyenne : '+reviewed.data.score+'/20. '+(reviewed.data.passed?'Toutes les matières sont validées.':'Au moins une matière reste non validée.'));await submissionQueue(host,kind);}
+       },'primary'));
+      }else{
+       const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';card.append(field('Donner la note définitive',grade));
+       card.append(button('Enregistrer la note',async()=>{
+        const fn=item.kind==='paper'?'review_paper_exam_attempt':(isExam?'review_final_exam_attempt_score':'review_training_attempt_score');
+        const args=item.kind==='paper'?{p_attempt_id:item.id,p_score:Number(grade.value)}:{p_attempt_id:item.id,p_score:Number(grade.value)};
+        const reviewed=await db.rpc(fn,args);if(reviewed.error)message(card,reviewed.error.message,true);else{message(card,'Note définitive : '+reviewed.data.score+'/20 — '+(reviewed.data.passed?'validé':'non validé'));await submissionQueue(host,kind);}
+       },'primary'));
+      }
+     }else{
+      card.append(note('Copie corrigée · '+(item.score??'—')+'/20 · '+(item.status==='passed'||item.passed?'Validée':'Non validée')));
+      if(linkedSubjects.length){const scores=item.subject_scores||{};linkedSubjects.forEach(sub=>{const mark=scores[sub.id];card.append(note(sub.name+' : '+(mark?.score??'—')+'/20 — '+(mark?.passed?'validée':'non validée')));});}
      }
-     if(item.status==='pending_review'){
-      const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';card.append(field('Donner la note définitive',grade));
-      card.append(button('Enregistrer la note',async()=>{const fn=isExam?'review_final_exam_attempt_score':'review_training_attempt_score';const r=await db.rpc(fn,{p_attempt_id:item.id,p_score:Number(grade.value)});if(r.error)message(card,r.error.message,true);else{message(card,'Note définitive : '+r.data.score+'/20 — '+(r.data.passed?'validé':'non validé'));await submissionQueue(host,kind);}},'primary'));
-     }else card.append(note('Copie corrigée · Note définitive : '+item.score+'/20 · '+(item.passed?'Matière validée':'Matière non validée')));
+     studentDetails.append(card);
     }
-    group.append(card);
+    group.append(studentDetails);
    }
    host.append(group);
   }
- }
+}
  async function studentDirectory(host){
   const r=await db.from('profiles').select('*').eq('role','student').order('filiere').order('last_name');
   if(r.error)throw r.error;const list=r.data||[];
@@ -293,26 +328,107 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   for(const ex of r.data){const p=programs.find(x=>x.id===ex.program_id),now=Date.now(),opens=ex.scheduled_at?new Date(ex.scheduled_at).getTime():0,closes=ex.ends_at?new Date(ex.ends_at).getTime():Infinity,status=!ex.is_published?'Brouillon':now<opens?'À venir':now>=closes?'Terminé':'Ouvert';const tr=node('tr');tr.append(node('td',{},node('strong',{text:ex.title})),node('td',{text:({weekend:'Fin de semaine',fin_formation:'Fin de formation',autre:'Autre'})[ex.exam_type]||'Examen'}),node('td',{text:p?.title||subjectNames.get(ex.subject_id)||'Examen indépendant'}),node('td',{text:ex.scheduled_at?new Date(ex.scheduled_at).toLocaleString('fr-FR'):'Dès publication'}),node('td',{text:ex.ends_at?new Date(ex.ends_at).toLocaleString('fr-FR'):'Sans limite'}),node('td',{},node('span',{class:'lms-status'+(status==='Ouvert'?' good':''),text:status})));const a=node('td');a.append(button('Questions',()=>questionManager(host,ex,true),'secondary'));tr.append(a);tb.append(tr);}
   table.append(tb);wrap.append(table);host.append(wrap);
  }
- async function standaloneExamManager(host,viewMode='create'){
-  if(viewMode==='list'){await examDirectory(host);return;}
-  const [sr]=await Promise.all([db.from('training_subjects').select('*').order('filiere').order('name')]);if(sr.error)throw sr.error;const subjects=sr.data||[];
-  const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];const tracks=[...new Set([...catalog,...students.map(s=>s.filiere).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'fr'));
-  const form=node('form',{class:'lms-grid lms-panel lms-create'}),title=input('text','Intitulé de l’examen'),kind=select([{value:'weekend',label:'Examen de fin de semaine'},{value:'fin_formation',label:'Examen de fin de formation'},{value:'autre',label:'Autre examen'}],'Type d’examen');
-  const filiere=select([{value:'__all__',label:'Toutes les filières — matières communes'},...tracks.map(x=>({value:x,label:x}))]),subject=select([],'Choisir une matière'),parcours=input('text','Parcours (facultatif)'),level=input('text','Niveau (facultatif)'),instructions=area('Consignes et informations'),duration=input('number','Durée en minutes','60'),min=input('number','Note minimale /20','12'),start=input('datetime-local'),end=input('datetime-local'),paper=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'}),paperMinutes=input('number','Temps imparti pour l’épreuve papier (minutes)','60'),published=node('input',{type:'checkbox'});
-  const refreshSubjects=()=>{const f=filiere.value;const available=subjects.filter(x=>f==='__all__'?!x.filiere:x.filiere===f);subject.replaceChildren(node('option',{value:'',text:available.length?'Choisir une matière':'Aucune matière programmée'}));available.forEach(x=>subject.append(node('option',{value:x.id,text:'Semestre '+(x.semester_number||1)+' — '+x.name})));subject.value='';};
-  filiere.value='__all__';refreshSubjects();filiere.addEventListener('change',refreshSubjects);subject.addEventListener('change',()=>{const s=subjects.find(x=>x.id===subject.value);if(s)title.value=s.name;});
-  title.required=true;kind.required=true;duration.min='1';min.min='0';min.max='20';min.step='.5';paperMinutes.min='1';paperMinutes.required=true;
-  form.append(field('Type d’examen',kind),field('Filière concernée',filiere),field('Matière',subject),field('Intitulé de l’examen',title),field('Parcours (facultatif)',parcours),field('Niveau (facultatif)',level),field('Durée globale (minutes)',duration),field('Note minimale /20',min),field('Date et heure d’ouverture',start),field('Date et heure de clôture',end),field('Consignes',instructions,true),field('Insérer une épreuve (PDF ou image)',paper,true),field('Temps accordé après ouverture de l’épreuve (minutes)',paperMinutes),field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Rendre visible aux étudiants concernés'})]),true));
-  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Créer et configurer l’examen'});form.append(node('div',{class:'lms-actions full'},save));host.append(form);
-  form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{
-   if(!subject.value)throw Error('Choisissez d’abord une matière.');if(start.value&&end.value&&new Date(end.value)<=new Date(start.value))throw Error('La clôture doit être postérieure à l’ouverture.');
-   const s=subjects.find(x=>x.id===subject.value);
-   const made=await db.from('final_exams').insert({program_id:null,subject_id:s.id,title:title.value.trim()||s.name,exam_type:kind.value,filiere:s.filiere,parcours:parcours.value.trim()||null,study_level:level.value.trim()||null,instructions:instructions.value.trim()||null,duration_minutes:Number(duration.value)||null,min_score:Number(min.value),scheduled_at:start.value?new Date(start.value).toISOString():null,ends_at:end.value?new Date(end.value).toISOString():null,is_published:published.checked}).select().single();if(made.error)throw made.error;
-   if(paper.files[0]){const path=await uploadAdminPaper(paper.files[0],made.data.id);const upd=await db.from('final_exams').update({paper_path:path,paper_time_limit_minutes:Number(paperMinutes.value)}).eq('id',made.data.id);if(upd.error)throw upd.error;}
-   form.remove();if(!paper.files[0])await questionManager(host,made.data,true);else host.append(note('Épreuve enregistrée. Elle sera accessible aux étudiants après publication.'));
-   message(host,'Examen créé et configuré.');
-  }catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
+ async function standaloneExamManager(host,viewMode='create',editing=null){
+ if(viewMode==='list'){await examDirectory(host);return;}
+ const sr=await db.from('training_subjects').select('*').order('filiere').order('semester_number').order('name');if(sr.error)throw sr.error;
+ const subjects=sr.data||[];
+ const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];
+ const tracks=[...new Set([...catalog,...students.map(s=>s.filiere).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'fr'));
+ const form=node('form',{class:'lms-grid lms-panel lms-create'});
+ const title=input('text','Intitulé de l’examen'),kind=select([{value:'subject_end',label:'Examen de fin d’une matière'},{value:'semester_end',label:'Examen de fin de semestre (plusieurs matières)'}],'Type d’examen');
+ const filiere=select([{value:'__all__',label:'Toutes les filières — matières communes'},...tracks.map(x=>({value:x,label:x}))],'Choisir une filière');
+ const singleSubject=select([],'Choisir une matière'),subjectPicker=node('div',{class:'lms-grid'}),subjectChecks=node('div',{class:'lms-grid'});
+ const parcours=input('text','Parcours (facultatif)'),level=input('text','Niveau (facultatif)'),instructions=area('Consignes, contexte et informations complémentaires'),duration=input('number','Durée globale en minutes','60'),min=input('number','Note minimale /20','12'),start=input('datetime-local'),end=input('datetime-local');
+ const formats=node('div',{class:'lms-card'}),paper=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'}),paperMinutes=input('number','Temps de composition après ouverture (minutes)','60'),paperBlock=node('div',{class:'lms-grid'}),questionBlocks=node('div',{class:'lms-grid'}),questionRows=[];
+ const published=node('input',{type:'checkbox'});
+ title.required=true;duration.min='1';duration.required=true;min.min='0';min.max='20';paperMinutes.min='1';
+ const formatDefs=[
+  {id:'paper',label:'Sujet en PDF ou image',desc:'L’étudiant télécharge/consulte le sujet et rend une copie PDF.'},
+  {id:'multiple_choice',label:'QCM — une seule bonne réponse',desc:'L’étudiant sélectionne une réponse.'},
+  {id:'multiple_select',label:'QCM — plusieurs bonnes réponses',desc:'L’étudiant peut sélectionner plusieurs propositions.'},
+  {id:'true_false',label:'Vrai / Faux',desc:'Questions corrigées automatiquement.'},
+  {id:'short_answer',label:'Questions à réponses rédigées',desc:'Réponses corrigées par l’administration.'}
+ ];
+ const formatInputs={};
+ formatDefs.forEach(x=>{const c=node('input',{type:'checkbox',value:x.id});formatInputs[x.id]=c;formats.append(node('label',{class:'lms-option'},[c,node('span',{},[node('strong',{text:x.label}),node('small',{text:x.desc})])]));});
+ const refreshSubjects=()=>{
+  const f=filiere.value,available=subjects.filter(x=>f==='__all__'?!x.filiere:x.filiere===f);
+  singleSubject.replaceChildren(node('option',{value:'',text:available.length?'Choisir une matière':'Aucune matière programmée'}));
+  available.forEach(x=>singleSubject.append(node('option',{value:x.id,text:'Semestre '+(x.semester_number||1)+' — '+x.name})));
+  subjectChecks.replaceChildren();
+  available.forEach(x=>{const c=node('input',{type:'checkbox',value:x.id});c.dataset.subjectChoice='1';subjectChecks.append(node('label',{class:'lms-option'},[c,node('span',{text:'Semestre '+(x.semester_number||1)+' — '+x.name})]));});
+  refreshSubjectMode();
+ };
+ const refreshSubjectMode=()=>{
+  const semester=kind.value==='semester_end';
+  subjectPicker.replaceChildren(semester?field('Matières comprises dans cet examen de semestre',subjectChecks,true):field('Matière concernée',singleSubject,true));
+ };
+ kind.value='subject_end';filiere.value='__all__';refreshSubjects();
+ kind.addEventListener('change',refreshSubjectMode);filiere.addEventListener('change',refreshSubjects);
+ const makeQuestion=(type)=>{
+  const card=node('section',{class:'lms-card'}),prompt=area('Énoncé de la question'),points=input('number','Points','1'),options=area('Une proposition par ligne'),answer=input('text','Bonne réponse exacte'),tf=select([{value:'true',label:'Vrai'},{value:'false',label:'Faux'}],'Bonne réponse'),subject=select([],'Associer à une matière');
+  points.min='.1';points.step='.1';prompt.required=true;
+  const available=subjects.filter(x=>filiere.value==='__all__'?!x.filiere:x.filiere===filiere.value);
+  available.forEach(x=>subject.append(node('option',{value:x.id,text:x.name})));
+  if(kind.value==='semester_end')card.append(field('Matière de cette question',subject));
+  if(type==='multiple_choice'||type==='multiple_select')card.append(field('Propositions (une par ligne)',options,true),field(type==='multiple_select'?'Bonnes réponses (une par ligne)':'Bonne réponse exacte',answer,true));
+  else if(type==='true_false')card.append(field('Bonne réponse',tf));
+  card.append(field('Énoncé',prompt,true),field('Points',points),button('Retirer cette question',()=>{card.remove();const idx=questionRows.findIndex(x=>x.card===card);if(idx>=0)questionRows.splice(idx,1);},'danger'));
+  questionRows.push({type,card,prompt,points,options,answer,tf,subject});
+  questionBlocks.append(card);jumpTo(card);
+ };
+ const questionAdders=node('div',{class:'lms-actions'});
+ const refreshFormats=()=>{
+  paperBlock.replaceChildren();questionAdders.replaceChildren();questionBlocks.replaceChildren();questionRows.splice(0);
+  if(formatInputs.paper.checked)paperBlock.append(field('Téléverser le sujet (PDF ou image)',paper,true),field('Temps accordé après ouverture du sujet (minutes)',paperMinutes));
+  const labels={multiple_choice:'Ajouter une question QCM',multiple_select:'Ajouter une question à réponses multiples',true_false:'Ajouter une question Vrai/Faux',short_answer:'Ajouter une question rédigée'};
+  ['multiple_choice','multiple_select','true_false','short_answer'].forEach(t=>{if(formatInputs[t].checked)questionAdders.append(button(labels[t],()=>makeQuestion(t),'secondary'));});
+ };
+ Object.values(formatInputs).forEach(c=>c.addEventListener('change',refreshFormats));
+ form.append(field('Type d’examen',kind),field('Filière concernée',filiere),subjectPicker,field('Intitulé de l’examen',title),field('Parcours (facultatif)',parcours),field('Niveau (facultatif)',level),field('Durée globale (minutes)',duration),field('Note minimale /20',min),field('Date et heure d’ouverture',start),field('Date et heure de clôture',end),field('Consignes et contexte',instructions,true),node('div',{class:'lms-field full'},[node('span',{text:'Modalités de l’épreuve — choisissez une ou plusieurs options'}),formats]),paperBlock,questionAdders,questionBlocks,field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Rendre visible aux étudiants concernés'})]),true));
+ const save=node('button',{type:'submit',class:'lms-btn primary',text:editing?'Enregistrer les modifications':'Créer et enregistrer tout l’examen'});form.append(node('div',{class:'lms-actions full'},save));host.replaceChildren(form);
+ if(editing){
+  title.value=editing.title||'';kind.value=editing.exam_type==='semester_end'?'semester_end':'subject_end';filiere.value=editing.filiere||'__all__';refreshSubjects();parcours.value=editing.parcours||'';level.value=editing.study_level||'';instructions.value=editing.instructions||'';duration.value=editing.duration_minutes||60;min.value=editing.min_score||12;start.value=editing.scheduled_at?new Date(editing.scheduled_at).toISOString().slice(0,16):'';end.value=editing.ends_at?new Date(editing.ends_at).toISOString().slice(0,16):'';published.checked=!!editing.is_published;
+  const linked=await db.from('final_exam_subjects').select('subject_id').eq('final_exam_id',editing.id);if(linked.error)throw linked.error;
+  if(kind.value==='subject_end')singleSubject.value=linked.data?.[0]?.subject_id||editing.subject_id||'';
+  else (linked.data||[]).forEach(x=>{const c=subjectChecks.querySelector('input[value="'+x.subject_id+'"]');if(c)c.checked=true;});
+  (editing.assessment_formats||[]).forEach(x=>{if(formatInputs[x])formatInputs[x].checked=true;});refreshFormats();
+  const existing=await db.from('final_exam_questions').select('*').eq('final_exam_id',editing.id).order('order_index');if(existing.error)throw existing.error;
+  for(const q of (existing.data||[])){if(!formatInputs[q.question_type]?.checked)continue;makeQuestion(q.question_type);const row=questionRows[questionRows.length-1];row.existingId=q.id;row.prompt.value=q.prompt;row.points.value=q.points;row.options.value=(q.options||[]).join('\n');if(q.question_type==='true_false')row.tf.value='true';if(q.subject_id)row.subject.value=q.subject_id;}
  }
+ refreshFormats();
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();save.disabled=true;
+  try{
+   const examKind=kind.value,selected=examKind==='semester_end'?[...subjectChecks.querySelectorAll('input:checked')].map(x=>x.value):[singleSubject.value].filter(Boolean);
+   if(!title.value.trim())throw Error('Saisissez le titre de l’examen.');
+   if(!selected.length)throw Error(examKind==='semester_end'?'Sélectionnez au moins une matière pour cet examen de semestre.':'Choisissez la matière concernée.');
+   const selectedFormats=Object.keys(formatInputs).filter(x=>formatInputs[x].checked);
+   if(!selectedFormats.length)throw Error('Choisissez au moins une modalité d’épreuve.');
+   if(selectedFormats.includes('paper')&&!paper.files[0]&&!editing?.paper_path)throw Error('Téléversez le sujet PDF ou image.');
+   if(start.value&&end.value&&new Date(end.value)<=new Date(start.value))throw Error('La clôture doit être postérieure à l’ouverture.');
+   if(questionRows.some(q=>!q.prompt.value.trim()))throw Error('Renseignez tous les énoncés de questions.');
+   for(const row of questionRows){if(['multiple_choice','multiple_select'].includes(row.type)){const opts=row.options.value.split('\n').map(x=>x.trim()).filter(Boolean);if(opts.length<2)throw Error('Chaque QCM doit comporter au moins deux propositions.');if(row.type==='multiple_choice'&&!opts.includes(row.answer.value.trim()))throw Error('Indiquez une bonne réponse présente dans les propositions.');if(row.type==='multiple_select'){const answers=row.answer.value.split('\n').map(x=>x.trim()).filter(Boolean);if(!answers.length||answers.some(x=>!opts.includes(x)))throw Error('Indiquez les bonnes réponses parmi les propositions.');}}}
+   const filiereValue=filiere.value==='__all__'?null:filiere.value;
+   const payload={program_id:null,subject_id:examKind==='subject_end'?selected[0]:null,title:title.value.trim(),exam_type:examKind,filiere:filiereValue,parcours:parcours.value.trim()||null,study_level:level.value.trim()||null,instructions:instructions.value.trim()||null,duration_minutes:Number(duration.value)||null,min_score:Number(min.value),scheduled_at:start.value?new Date(start.value).toISOString():null,ends_at:end.value?new Date(end.value).toISOString():null,is_published:published.checked,assessment_formats:selectedFormats};
+   let examId=editing?.id;
+   if(editing){const upd=await db.from('final_exams').update(payload).eq('id',examId);if(upd.error)throw upd.error;}
+   else{const made=await db.from('final_exams').insert(payload).select().single();if(made.error)throw made.error;examId=made.data.id;}
+   const oldLinks=await db.from('final_exam_subjects').delete().eq('final_exam_id',examId);if(oldLinks.error)throw oldLinks.error;
+   const links=await db.from('final_exam_subjects').insert(selected.map(subject_id=>({final_exam_id:examId,subject_id,min_score:Number(min.value)})));if(links.error)throw links.error;
+   if(selectedFormats.includes('paper')&&paper.files[0]){const path=await uploadAdminPaper(paper.files[0],examId);const upd=await db.from('final_exams').update({paper_path:path,paper_time_limit_minutes:Number(paperMinutes.value)||60}).eq('id',examId);if(upd.error)throw upd.error;}
+   for(let i=0;i<questionRows.length;i++){
+    const row=questionRows[i],opts=['multiple_choice','multiple_select'].includes(row.type)?row.options.value.split('\n').map(x=>x.trim()).filter(Boolean):[];
+    let correct='manual_review';if(row.type==='multiple_choice')correct=row.answer.value.trim();if(row.type==='multiple_select')correct=row.answer.value.split('\n').map(x=>x.trim()).filter(Boolean);if(row.type==='true_false')correct=row.tf.value==='true';
+    const saved=await db.rpc('admin_upsert_final_question',{p_question_id:row.existingId||null,p_final_exam_id:examId,p_prompt:row.prompt.value.trim(),p_question_type:row.type,p_options:opts,p_points:Number(row.points.value)||1,p_correct_answer:correct,p_explanation:null});
+    if(saved.error)throw saved.error;
+    const updated=await db.from('final_exam_questions').update({order_index:i+1,subject_id:row.subject?.value||null}).eq('id',saved.data);if(updated.error)throw updated.error;
+   }
+   message(form,editing?'Examen et modalités mis à jour.':'Examen, matières, modalités, questions et programmation enregistrés.');
+   const back=button('Voir les examens programmés',async()=>{await examDirectory(host);jumpTo(host);},'secondary');form.append(back);
+  }catch(x){message(form,x.message,true);}finally{save.disabled=false;}
+ });
+}
  async function claimManager(host){
   const r=await db.from('student_claims').select('*').order('created_at',{ascending:false});if(r.error)throw r.error;
   if(!r.data?.length){host.append(note('Aucune réclamation reçue.'));return;}
