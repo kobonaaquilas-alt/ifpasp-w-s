@@ -765,7 +765,7 @@ async function openSession(host,s,evaluationMode='per_session'){
  qr.data.forEach((q,i)=>{const b=node('div',{class:'lms-question'});b.append(node('strong',{text:(i+1)+'. '+q.prompt+' ('+q.points+' pt(s))'}));
   if(q.question_type==='multiple_choice')(q.options||[]).forEach(o=>{const z=node('input',{type:'radio',name:q.id,value:o,required:true,'data-q':q.id});b.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
   else if(q.question_type==='true_false'){const z=select([{value:'true',label:'Vrai'},{value:'false',label:'Faux'}]);z.required=true;z.dataset.q=q.id;z.dataset.kind='boolean';b.append(z);}
-  else if(q.question_type==='file_upload'){const z=node('input',{type:'file',accept:'.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.txt',required:true});z.dataset.q=q.id;z.dataset.kind='file';b.append(z,node('p',{class:'lms-small',text:'Déposez votre travail (15 Mo maximum). Formats : PDF, Office, image, ZIP ou TXT.'}));}
+  else if(q.question_type==='file_upload'){const z=node('input',{type:'file',accept:'application/pdf,.pdf',required:true});z.dataset.q=q.id;z.dataset.kind='file';b.append(z,node('p',{class:'lms-small',text:'Déposez votre travail au format PDF uniquement (15 Mo maximum).'}));}
   else{const z=area('Votre réponse');z.required=true;z.dataset.q=q.id;b.append(z);}
   form.append(b);
  });
@@ -791,7 +791,7 @@ async function openFinal(host,exam){
  const form=node('form');qr.data.forEach((q,i)=>{const b=node('div',{class:'lms-question'});b.append(node('strong',{text:(i+1)+'. '+q.prompt+' ('+q.points+' pt(s))'}));
   if(q.question_type==='multiple_choice')(q.options||[]).forEach(o=>{const z=node('input',{type:'radio',name:q.id,value:o,required:true,'data-q':q.id});b.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
   else if(q.question_type==='true_false'){const z=select([{value:'true',label:'Vrai'},{value:'false',label:'Faux'}]);z.required=true;z.dataset.q=q.id;z.dataset.kind='boolean';b.append(z);}
-  else if(q.question_type==='file_upload'){const z=node('input',{type:'file',accept:'.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.txt',required:true});z.dataset.q=q.id;z.dataset.kind='file';b.append(z,node('p',{class:'lms-small',text:'Joignez votre travail (15 Mo maximum). Formats : PDF, Office, image, ZIP ou TXT.'}));}
+  else if(q.question_type==='file_upload'){const z=node('input',{type:'file',accept:'.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.txt',required:true});z.dataset.q=q.id;z.dataset.kind='file';b.append(z,node('p',{class:'lms-small',text:'Joignez votre travail au format PDF uniquement (15 Mo maximum).'}));}
   else{const z=area('Votre réponse');z.required=true;z.dataset.q=q.id;b.append(z);}
   form.append(b);
  });
