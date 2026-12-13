@@ -499,13 +499,43 @@ async function renderStudent(root){
  const mine=await db.from('student_claims').select('subject,status,admin_response,created_at').order('created_at',{ascending:false});if(!mine.error&&(mine.data||[]).length){const list=node('div');mine.data.forEach(c=>list.append(node('article',{class:'lms-card'},[node('strong',{text:c.subject}),node('p',{class:'lms-meta',text:(c.status==='resolved'?'Résolue':c.status==='in_review'?'En cours de traitement':'En attente')+' · '+new Date(c.created_at).toLocaleDateString('fr-FR')}),c.admin_response?node('p',{class:'lms-content',text:'Réponse : '+c.admin_response}):null])));claim.append(list);}
 }
 async function showProgram(card,p){
- card.querySelector('.lms-program-detail')?.remove();const d=node('div',{class:'lms-program-detail'});card.append(d);const r=await db.rpc('get_training_program_progress',{p_program_id:p.id});if(r.error){d.append(note(r.error.message,true));return;}const ss=(r.data.sessions||[]).filter(s=>s.is_published),passed=ss.filter(s=>s.passed).length;d.append(node('p',{class:'lms-meta',text:'Progression : '+passed+' / '+ss.length+' séance(s) validée(s)'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+(ss.length?passed/ss.length*100:0)+'%'})));
- for(const s of ss){const row=node('div',{class:'lms-card'+(!s.is_unlocked?' lms-lock':'')});row.append(node('h4',{text:'Séance '+s.order_index+' — '+s.title}),node('span',{class:'lms-status'+(s.passed?' good':''),text:s.passed?'Validée · '+(s.best_score??'')+'/20':s.attempt_count>0?(s.last_status==='pending_review'?'Correction en attente':'Non validée'):s.is_unlocked?'À suivre':'Verrouillée'}));if(s.is_unlocked&&(!s.passed||r.data.evaluation_mode==='final_only'))row.append(button('Consulter la séance',()=>openSession(row,s,r.data.evaluation_mode)));if(!s.is_unlocked)row.append(node('p',{class:'lms-small',text:'Composez d’abord la séance précédente pour débloquer celle-ci.'}));if(!s.passed&&s.attempt_count>0)row.append(node('p',{class:'lms-small',text:s.last_status==='pending_review'?'Votre copie est en attente de correction. La séance suivante est débloquée.':s.last_status==='expired'?'Le délai est dépassé. La séance suivante est débloquée, mais la matière reste non validée.':'Dernier résultat : '+(s.last_score??'—')+'/20 · séance suivante débloquée ; matière non validée.}));if(s.passed)row.append(node('p',{class:'lms-small',text:'Séance validée. Vous pouvez poursuivre.'}));d.append(row);}
- if(r.data.diploma_eligible){const diploma=node('div',{class:'lms-card'});diploma.append(node('h3',{text:'Formation validée'}),node('p',{class:'lms-note',text:r.data.evaluation_mode==='per_session'?'Toutes les séances sont validées. Votre diplôme est disponible au format PDF.':'Toutes les séances sont terminées et l’examen final est réussi. Votre diplôme est disponible au format PDF.'}),node('p',{class:'lms-meta',text:'Meilleure note à l’examen final : '+r.data.final_exam_score+'/20'}));diploma.append(button('Télécharger mon diplôme PDF',async()=>{try{await downloadDiploma(p,r.data.final_exam_score);}catch(e){message(diploma,e.message,true);}},'primary'));d.append(diploma);}
- else if(r.data.final_exam_available){const ex=await db.from('final_exams').select('*').eq('program_id',p.id).maybeSingle();if(ex.error){d.append(note(ex.error.message,true));return;}if(ex.data){const c=node('div',{class:'lms-card'},[node('h3',{text:'Examen final : '+ex.data.title}),node('p',{class:'lms-meta',text:'Note minimale : '+ex.data.min_score+'/20'})]);if(ex.data.instructions)c.append(node('p',{class:'lms-content',text:ex.data.instructions}));const status=node('p',{class:'lms-note'}),actions=node('div',{class:'lms-actions'});c.append(status,actions);const refreshExamWindow=()=>{const now=Date.now(),opens=ex.data.scheduled_at?new Date(ex.data.scheduled_at).getTime():0,closes=ex.data.ends_at?new Date(ex.data.ends_at).getTime():Infinity;actions.replaceChildren();if(now<opens){status.textContent='Examen verrouillé — ouverture le '+new Date(opens).toLocaleString('fr-FR');status.classList.add('bad');}else if(now>=closes){status.textContent='Examen terminé — les réponses ne sont plus acceptées.';status.classList.add('bad');}else{status.textContent='Examen ouvert'+(Number.isFinite(closes)?' jusqu’au '+new Date(closes).toLocaleString('fr-FR'):'')+'.';status.classList.remove('bad');actions.append(button(ex.data.paper_path?'Voir mon épreuve':'Commencer l’examen',()=>openFinal(c,ex.data)));}};refreshExamWindow();const examClock=setInterval(()=>{if(!c.isConnected){clearInterval(examClock);return;}refreshExamWindow();},1000);d.append(c);}}
- else d.append(note(r.data.evaluation_mode==='per_session'?'Le diplôme sera proposé uniquement après validation de toutes les séances. Une séance validée seule ne donne pas accès au diplôme.':'L’examen final sera accessible après consultation de toutes les séances.'));
+ card.querySelector('.lms-program-detail')?.remove();
+ const d=node('div',{class:'lms-program-detail'});card.append(d);
+ const r=await db.rpc('get_training_program_progress',{p_program_id:p.id});
+ if(r.error){d.append(note(r.error.message,true));return;}
+ const allSessions=r.data.sessions||[],ss=allSessions.filter(s=>s.is_published),passed=ss.filter(s=>s.passed).length,total=allSessions.length;
+ d.append(node('p',{class:'lms-meta',text:'Progression : '+passed+' / '+total+' séance(s) validée(s)'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+(total?passed/total*100:0)+'%'})));
+ for(const s of ss){
+  const row=node('div',{class:'lms-card'+(!s.is_unlocked?' lms-lock':'')});
+  const state=s.passed?'Validée · '+(s.best_score??'')+'/20':s.attempt_count>0?(s.last_status==='pending_review'?'Correction en attente':'Non validée'):s.is_unlocked?'À suivre':'Verrouillée';
+  row.append(node('h4',{text:'Séance '+s.order_index+' — '+s.title}),node('span',{class:'lms-status'+(s.passed?' good':''),text:state}));
+  if(s.is_unlocked&&(!s.passed||r.data.evaluation_mode==='final_only'))row.append(button(s.attempt_count>0?'Voir mon résultat':'Consulter la séance',()=>openSession(row,s,r.data.evaluation_mode)));
+  if(!s.is_unlocked)row.append(node('p',{class:'lms-small',text:'Composez d’abord la séance précédente pour débloquer celle-ci.'}));
+  if(!s.passed&&s.attempt_count>0){
+   const detail=s.last_status==='pending_review'?'Votre copie est en attente de correction. La séance suivante est débloquée.':s.last_status==='expired'?'Le délai est dépassé. La séance suivante est débloquée, mais la matière reste non validée.':'Dernier résultat : '+(s.last_score??'—')+'/20. La séance suivante est débloquée, mais cette matière reste non validée.';
+   row.append(node('p',{class:'lms-small',text:detail}));
+  }
+  if(s.passed)row.append(node('p',{class:'lms-small',text:'Séance validée. Vous pouvez poursuivre.'}));
+  d.append(row);
+ }
+ if(r.data.diploma_eligible){
+  const diploma=node('div',{class:'lms-card'});
+  const messageText=r.data.evaluation_mode==='per_session'?'Toutes les séances sont validées. Votre diplôme est disponible au format PDF.':'L’examen final est réussi. Votre diplôme est disponible au format PDF.';
+  diploma.append(node('h3',{text:'Formation validée'}),node('p',{class:'lms-note',text:messageText}));
+  if(r.data.evaluation_mode==='final_only')diploma.append(node('p',{class:'lms-meta',text:'Note à l’examen final : '+r.data.final_exam_score+'/20'}));
+  diploma.append(button('Télécharger mon diplôme PDF',async()=>{try{await downloadDiploma(p,r.data.final_exam_score);}catch(e){message(diploma,e.message,true);}},'primary'));
+  d.append(diploma);
+ }else if(r.data.final_exam_available){
+  const ex=await db.from('final_exams').select('*').eq('program_id',p.id).maybeSingle();if(ex.error){d.append(note(ex.error.message,true));return;}
+  if(ex.data){
+   const c=node('div',{class:'lms-card'},[node('h3',{text:'Examen final : '+ex.data.title}),node('p',{class:'lms-meta',text:'Note minimale : '+ex.data.min_score+'/20'})]);
+   if(ex.data.instructions)c.append(node('p',{class:'lms-content',text:ex.data.instructions}));
+   const status=node('p',{class:'lms-note'}),actions=node('div',{class:'lms-actions'});c.append(status,actions);
+   const refreshExamWindow=()=>{const now=Date.now(),opens=ex.data.scheduled_at?new Date(ex.data.scheduled_at).getTime():0,closes=ex.data.ends_at?new Date(ex.data.ends_at).getTime():Infinity;actions.replaceChildren();if(now<opens){status.textContent='Examen verrouillé — ouverture le '+new Date(opens).toLocaleString('fr-FR');status.classList.add('bad');}else if(now>=closes){status.textContent='Examen terminé — les réponses ne sont plus acceptées.';status.classList.add('bad');}else{status.textContent='Examen ouvert'+(Number.isFinite(closes)?' jusqu’au '+new Date(closes).toLocaleString('fr-FR'):'')+'.';status.classList.remove('bad');actions.append(button(ex.data.paper_path?'Voir mon épreuve':'Commencer l’examen',()=>openFinal(c,ex.data)));}};
+   refreshExamWindow();const examClock=setInterval(()=>{if(!c.isConnected){clearInterval(examClock);return;}refreshExamWindow();},1000);d.append(c);
+  }
+ }else d.append(note(r.data.evaluation_mode==='per_session'?'Le diplôme sera proposé uniquement après validation de toutes les séances. Une séance validée seule ne donne pas accès au diplôme.':'L’examen final sera accessible après consultation de toutes les séances.'));
 }
-
 async function openPaperExam(host,target,kind){
  const id=target.id,session=kind==='session',minutes=Number(target.paper_time_limit_minutes||0),path=target.paper_path;
  host.replaceChildren(button('← Retour au parcours',()=>mount(false),'secondary'),node('h4',{text:target.title||'Épreuve à composer'}));
