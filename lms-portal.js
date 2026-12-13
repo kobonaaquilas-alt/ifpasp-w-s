@@ -169,8 +169,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
       else card.append(node('p',{class:'lms-meta',text:'Réponse : '+val}));
      }
      if(item.status==='pending_review'){
-      const grade=input('number','Points manuels / '+max,'0');grade.min='0';grade.max=String(max);grade.step='.1';card.append(field('Note manuelle / '+max,grade));
-      card.append(button('Valider la correction',async()=>{const fn=isExam?'review_final_exam_attempt':'review_training_attempt';const r=await db.rpc(fn,{p_attempt_id:item.id,p_manual_points:Number(grade.value)});if(r.error)message(card,r.error.message,true);else{message(card,'Note finale : '+r.data.score+'/20 — '+(r.data.passed?'validé':'non validé'));await submissionQueue(host,kind);}},'primary'));
+      const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';card.append(field('Donner la note définitive',grade));
+      card.append(button('Enregistrer la note',async()=>{const fn=isExam?'review_final_exam_attempt_score':'review_training_attempt_score';const r=await db.rpc(fn,{p_attempt_id:item.id,p_score:Number(grade.value)});if(r.error)message(card,r.error.message,true);else{message(card,'Note définitive : '+r.data.score+'/20 — '+(r.data.passed?'validé':'non validé'));await submissionQueue(host,kind);}},'primary'));
      }else card.append(note('Copie corrigée · Note définitive : '+item.score+'/20 · '+(item.passed?'Matière validée':'Matière non validée')));
     }
     group.append(card);
@@ -492,8 +492,8 @@ async function reviewQueue(host){
    if(val.startsWith('storage:')){const bits=val.split(':');const signed=await db.storage.from(bits[1]).createSignedUrl(bits.slice(2).join(':'),3600);if(signed.error)c.append(note('Fichier inaccessible : '+signed.error.message,true));else c.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger le travail joint ↗'})));}
    else c.append(node('p',{class:'lms-content',text:val}));
   }
-  const grade=input('number','Points manuels / '+max,'0');grade.min='0';grade.max=String(max);grade.step='.1';c.append(field('Note manuelle / '+max,grade));
-  c.append(button('Valider la correction',async()=>{const fn=item.kind==='session'?'review_training_attempt':'review_final_exam_attempt';const r=await db.rpc(fn,{p_attempt_id:item.id,p_manual_points:Number(grade.value)});if(r.error)message(c,r.error.message,true);else{message(c,'Note finale : '+r.data.score+'/20 — '+(r.data.passed?'réussi':'non validé'));await reviewQueue(host);}}));
+  const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';c.append(field('Donner la note définitive',grade));
+  c.append(button('Valider la correction',async()=>{const fn=item.kind==='session'?'review_training_attempt_score':'review_final_exam_attempt_score';const r=await db.rpc(fn,{p_attempt_id:item.id,p_score:Number(grade.value)});if(r.error)message(c,r.error.message,true);else{message(c,'Note finale : '+r.data.score+'/20 — '+(r.data.passed?'réussi':'non validé'));await reviewQueue(host);}}));
   host.append(c);
  }
 }
