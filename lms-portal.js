@@ -145,7 +145,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   title.required=true;domain.required=true;count.required=true;count.min='1';count.max='100';count.step='1';mode.required=true;mode.value='per_session';filiere.value='__all__';
   form.append(field('Nom de la formation',title),field('Domaine',domain),field('Filière concernée',filiere),field('Parcours',parcours),field('Niveau',level),field('Nombre de séances',count),field('Mode d’évaluation',mode),field('Description',desc,true),field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Visible par les étudiants après préparation'})]),true));
   const save=node('button',{type:'submit',class:'lms-btn primary',text:'Créer et configurer les séances'});form.append(node('div',{class:'lms-actions full'},save));create.append(summary,form);if(viewMode!=='list')host.append(create);
-  form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{const n=Number(count.value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Le nombre de séances doit être compris entre 1 et 100.');const made=await db.from('training_programs').insert({title:title.value.trim(),domain:domain.value.trim(),filiere:filiere.value==='__all__'?null:filiere.value||null,parcours:parcours.value.trim()||null,study_level:level.value.trim()||null,description:desc.value.trim()||null,is_published:published.checked,session_count:n,evaluation_mode:mode.value}).select().single();if(made.error)throw made.error;const rows=Array.from({length:n},(_,i)=>({program_id:made.data.id,order_index:i+1,title:'Séance '+(i+1),is_published:false}));const cr=await db.from('training_sessions').insert(rows);if(cr.error)throw cr.error;create.open=false;workspace.replaceChildren();await manageProgram(workspace,made.data);message(host,'Formation créée. Configurez maintenant chaque séance.');}catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
+  form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{const n=Number(count.value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Le nombre de séances doit être compris entre 1 et 100.');const made=await db.from('training_programs').insert({title:title.value.trim(),domain:domain.value.trim(),filiere:filiere.value==='__all__'?null:filiere.value||null,parcours:parcours.value.trim()||null,study_level:level.value.trim()||null,description:desc.value.trim()||null,is_published:published.checked,session_count:n,evaluation_mode:mode.value}).select().single();if(made.error)throw made.error;const rows=Array.from({length:n},(_,i)=>({program_id:made.data.id,order_index:i+1,title:'Séance '+(i+1),is_published:false}));const cr=await db.from('training_sessions').insert(rows);if(cr.error)throw cr.error;create.open=false;host.replaceChildren();await manageProgram(host,made.data);message(host,'Formation créée. Configurez maintenant chaque séance.');}catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
   const section=node('section');section.append(node('div',{class:'lms-section-head'},[node('h4',{text:'Formations programmées'}),node('span',{class:'lms-count',text:programs.length+' formation(s)'})]));if(viewMode!=='create')host.append(section);
   const workspace=node('div',{id:'lmsProgramWorkspace'});host.append(workspace);
   if(!programs.length){if(viewMode!=='create')section.append(note('Aucune formation programmée.'));return;}if(viewMode==='create')return;
@@ -175,26 +175,131 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  }
 }
 async function manageProgram(host,p){
- host.replaceChildren();if(!p)return;host.append(node('div',{class:'lms-card'},[node('h4',{text:p.title}),node('p',{class:'lms-meta',text:(p.domain||'Formation générale')+' · '+(p.filiere||'Toutes les filières')+' · '+(p.parcours||'Tous parcours')+' · '+(p.is_published?'Publié':'Brouillon')}),button('Modifier le programme',async()=>{const t=prompt('Nom de la formation',p.title);if(t===null)return;const dm=prompt('Domaine de formation',p.domain||'Formation générale');if(dm===null)return;const fi=prompt('Filière cible (laisser vide pour toutes)',p.filiere||'');if(fi===null)return;const d=prompt('Description',p.description||'');if(d===null)return;const tr=prompt('Parcours (laisser vide pour tous)',p.parcours||'');if(tr===null)return;const lv=prompt('Niveau (laisser vide pour tous)',p.study_level||'');if(lv===null)return;const r=await db.from('training_programs').update({title:t.trim(),domain:dm.trim()||'Formation générale',filiere:fi.trim()||null,description:d.trim()||null,parcours:tr.trim()||null,study_level:lv.trim()||null}).eq('id',p.id);if(r.error)message(host,r.error.message,true);else mount(true);},'secondary'),button(p.is_published?'Dépublier':'Publier',async()=>{const r=await db.from('training_programs').update({is_published:!p.is_published}).eq('id',p.id);if(r.error)message(host,r.error.message,true);else mount(true);},'secondary'),button('Supprimer la formation',async()=>{if(!confirm('Supprimer la formation, ses séances, questions et résultats ?'))return;const r=await db.from('training_programs').delete().eq('id',p.id);if(r.error)message(host,r.error.message,true);else mount(true);},'danger')]));
- const sessions=await db.from('training_sessions').select('*').eq('program_id',p.id).order('order_index');if(sessions.error)throw sessions.error;
- const form=node('form',{class:'lms-grid'}),sid=input('hidden'),order=input('number','1',String((sessions.data||[]).length+1)),stitle=input('text','Titre de séance'),content=area('Cours et consignes'),image=input('url','Lien de l’image https://'),video=input('url','Lien vidéo https://'),material=input('url','Lien PDF/document https://'),min=input('number','12','12'),pub=node('input',{type:'checkbox'});order.min='1';min.min='0';min.max='20';min.step='.5';stitle.required=true;
- form.append(field('Ordre',order),field('Titre',stitle),field('Contenu du cours',content,true),field('Image illustrative',image),field('Vidéo',video),field('Document',material));if(p.evaluation_mode==='per_session')form.append(field('Note minimale /20',min));form.append(field('Publication',node('span',{class:'lms-check'},[pub,node('span',{text:'Séance accessible'})]),true));
- const save=node('button',{type:'submit',class:'lms-btn primary',text:'Enregistrer la séance'}),reset=button('Nouvelle séance',()=>{form.reset();sid.value='';order.value=String((sessions.data||[]).length+1);min.value='12';save.textContent='Enregistrer la séance';},'secondary');form.append(node('div',{class:'lms-actions full'},[save,reset])); const editor=node('details',{class:'lms-panel lms-session-editor'});editor.append(node('summary',{text:'＋  Ajouter ou modifier une séance'}),form);host.append(node('div',{class:'lms-section-head'},[node('div',{},[node('h4',{text:'Plan des séances'}),node('p',{class:'lms-intro',text:(sessions.data||[]).length+' séance(s) configurée(s) sur '+(p.session_count||sessions.data?.length||0)+'. Ouvrez une ligne pour modifier son contenu.'})])]),editor);
- const sessionWrap=node('div',{class:'lms-table-wrap'}),sessionTable=node('table',{class:'lms-admin-table'}),sh=node('tr');['N°','Séance','Contenu','État','Actions'].forEach(x=>sh.append(node('th',{text:x})));const sthead=node('thead');sthead.append(sh);sessionTable.append(sthead);const sb=node('tbody');
- (sessions.data||[]).forEach(s=>{const tr=node('tr'),actions=node('td');tr.append(node('td',{text:String(s.order_index)}),node('td',{},[node('strong',{text:s.title}),node('span',{class:'lms-table-sub',text:'Note minimale '+s.min_score+'/20'})]),node('td',{text:[s.content?'Cours':'',s.image_url?'Image':'',s.video_url?'Vidéo':'',s.material_url?'Document':''].filter(Boolean).join(' · ')||'Contenu à renseigner'}),node('td',{},node('span',{class:'lms-status'+(s.is_published?' good':''),text:s.is_published?'Publiée':'Brouillon'})));
- actions.append(button('Ouvrir',()=>{sid.value=s.id;order.value=s.order_index;stitle.value=s.title;content.value=s.content||'';image.value=s.image_url||'';video.value=s.video_url||'';material.value=s.material_url||'';min.value=s.min_score;pub.checked=s.is_published;save.textContent='Mettre à jour';editor.open=true;form.scrollIntoView({behavior:'smooth',block:'center'});},'secondary'));
- if(p.evaluation_mode==='per_session')actions.append(button('Évaluation',()=>questionManager(host,s,false),'secondary'));
- actions.append(button('Supprimer',async()=>{if(!confirm('Supprimer cette séance et ses questions ?'))return;const r=await db.from('training_sessions').delete().eq('id',s.id);if(r.error)message(host,r.error.message,true);else manageProgram(host,p);},'danger'));tr.append(actions);sb.append(tr);});
- sessionTable.append(sb);sessionWrap.append(sessionTable);host.append(sessionWrap);
- form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{const n=Number(order.value),limit=Number(p.session_count||sessions.data?.length||1);if(!Number.isInteger(n)||n<1||n>limit)throw Error('Le numéro de séance doit être compris entre 1 et '+limit+'.');if(!sid.value&&(sessions.data||[]).length>=limit)throw Error('Le nombre de séances prévu pour cette formation est déjà atteint.');const payload={program_id:p.id,order_index:n,title:stitle.value.trim(),content:content.value.trim()||null,image_url:image.value.trim()||null,video_url:video.value.trim()||null,material_url:material.value.trim()||null,min_score:p.evaluation_mode==='per_session'?Number(min.value):12,is_published:pub.checked};if(!payload.title)throw Error('Donnez un titre à cette séance.');const result=sid.value?await db.from('training_sessions').update(payload).eq('id',sid.value):await db.from('training_sessions').insert(payload);if(result.error)throw result.error;await manageProgram(host,p);}catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
+ host.replaceChildren();
+ if(!p)return;
+ const heading=node('div',{class:'lms-card'},[
+  node('h4',{text:p.title}),
+  node('p',{class:'lms-meta',text:(p.domain||'Formation générale')+' · '+(p.filiere||'Toutes les filières')+' · '+(p.parcours||'Tous parcours')}),
+  node('p',{class:'lms-small',text:'Sélectionnez une séance ci-dessous pour ouvrir son espace de configuration.'}),
+  button(p.is_published?'Dépublier la formation':'Publier la formation',async()=>{const r=await db.from('training_programs').update({is_published:!p.is_published}).eq('id',p.id);if(r.error)message(host,r.error.message,true);else manageProgram(host,{...p,is_published:!p.is_published});},'secondary'),
+  button('Supprimer la formation',async()=>{if(!confirm('Supprimer cette formation, ses séances, questions et résultats ?'))return;const r=await db.from('training_programs').delete().eq('id',p.id);if(r.error)message(host,r.error.message,true);else mount(true);},'danger')
+ ]);
+ host.append(heading);
+ const sessionsResult=await db.from('training_sessions').select('*').eq('program_id',p.id).order('order_index');
+ if(sessionsResult.error)throw sessionsResult.error;
+ const sessions=sessionsResult.data||[];
+ const chooser=node('section');
+ chooser.append(node('div',{class:'lms-section-head'},[
+  node('div',{},[node('h4',{text:'Plan des séances'}),node('p',{class:'lms-intro',text:sessions.length+' séance(s) à configurer sur '+(p.session_count||sessions.length)+'. Appuyez sur une séance pour modifier son contenu.'})])
+ ]));
+ const tiles=node('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px'});
+ const editor=node('section',{class:'lms-card'});
+ editor.append(note('Choisissez une séance pour afficher son formulaire de configuration.'));
+ host.append(chooser,tiles,editor);
+ let selected=null;
+ const upload=async(file,sessionId,kind)=>{
+  if(!file)return null;
+  const allowed={
+   pdf:['application/pdf'],
+   image:['image/jpeg','image/png','image/webp','image/gif'],
+   audio:['audio/mpeg','audio/mp3','audio/wav','audio/ogg','audio/mp4','audio/aac','audio/webm'],
+   video:['video/mp4','video/webm','video/quicktime']
+  };
+  if(!allowed[kind].includes(file.type))throw Error('Format de fichier non accepté pour '+kind+'.');
+  const max=kind==='video'?50:kind==='audio'?25:kind==='image'?12:20;
+  if(file.size>max*1024*1024)throw Error('Fichier trop volumineux. Limite : '+max+' Mo.');
+  const safe=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||kind;
+  const path='course-materials/'+p.id+'/'+sessionId+'/'+kind+'-'+crypto.randomUUID()+'-'+safe;
+  const {error}=await db.storage.from('ifpasp-student-work').upload(path,file,{contentType:file.type,upsert:false});
+  if(error)throw error;
+  return path;
+ };
+ const renderEditor=(s)=>{
+  selected=s;
+  editor.replaceChildren(node('h4',{text:'Configuration — Séance '+s.order_index}));
+  const form=node('form',{class:'lms-grid'});
+  const title=input('text','Titre de la séance',s.title||'');
+  const hours=input('number','Nombre d’heures',s.duration_hours??'');
+  const content=area('Objectifs, résumé du cours, consignes et activités',s.content||'');
+  const pdf=node('input',{type:'file',accept:'.pdf,application/pdf'});
+  const images=node('input',{type:'file',accept:'image/jpeg,image/png,image/webp,image/gif',multiple:true});
+  const audio=node('input',{type:'file',accept:'audio/*'});
+  const video=node('input',{type:'file',accept:'video/mp4,video/webm,video/quicktime'});
+  const platform=select([{value:'',label:'Choisir une plateforme'},{value:'Zoom',label:'Zoom'},{value:'Google Meet',label:'Google Meet'},{value:'Microsoft Teams',label:'Microsoft Teams'},{value:'Telegram',label:'Telegram'},{value:'WhatsApp',label:'WhatsApp'},{value:'YouTube',label:'YouTube'},{value:'Autre',label:'Autre plateforme'}],'Plateforme');
+  platform.value=s.platform_name||'';
+  const platformUrl=input('url','Lien de la salle ou du groupe',s.platform_url||'');
+  const videoUrl=input('url','Ou lien vidéo externe (facultatif)',s.video_url||'');
+  const min=input('number','Note minimale /20',String(s.min_score??12));
+  const pub=node('input',{type:'checkbox'});pub.checked=!!s.is_published;
+  hours.min='0.25';hours.step='0.25';min.min='0';min.max='20';min.step='.5';title.required=true;
+  const fileHint=(text)=>node('p',{class:'lms-small',text});
+  form.append(
+   field('Titre de la séance',title),
+   field('Durée de la séance (heures)',hours),
+   field('Contenu pédagogique / objectifs',content,true),
+   field('Document PDF de la séance',pdf,true),
+   fileHint(s.pdf_path?'Un PDF est déjà enregistré. Vous pouvez le remplacer.':'Aucun PDF ajouté.'),
+   field('Images de la séance (plusieurs possibles)',images,true),
+   fileHint((s.image_paths||[]).length+' image(s) déjà enregistrée(s).'),
+   field('Fichier audio',audio),
+   fileHint(s.audio_path?'Un audio est déjà enregistré. Vous pouvez le remplacer.':'Formats audio : MP3, WAV, OGG, M4A ou WEBM.'),
+   field('Plateforme de cours en ligne',platform),
+   field('Lien Zoom, Telegram, Meet ou autre',platformUrl,true),
+   field('Fichier vidéo',video,true),
+   field('Lien vidéo externe',videoUrl,true),
+   field('Note minimale /20',min),
+   field('Publication aux étudiants',node('span',{class:'lms-check'},[pub,node('span',{text:'Rendre cette séance accessible dans le compte étudiant'})]),true)
+  );
+  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Enregistrer la séance'});
+  form.append(node('div',{class:'lms-actions full'},save));
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();save.disabled=true;save.textContent='Enregistrement…';
+   try{
+    if(!title.value.trim())throw Error('Le titre de la séance est obligatoire.');
+    if(hours.value&&Number(hours.value)<=0)throw Error('La durée doit être supérieure à zéro.');
+    let pdfPath=s.pdf_path||null,audioPath=s.audio_path||null,videoPath=s.video_path||null;
+    let imagePaths=Array.isArray(s.image_paths)?s.image_paths:[];
+    if(pdf.files[0])pdfPath=await upload(pdf.files[0],s.id,'pdf');
+    if(audio.files[0])audioPath=await upload(audio.files[0],s.id,'audio');
+    if(video.files[0])videoPath=await upload(video.files[0],s.id,'video');
+    if(images.files.length){for(const file of images.files){const path=await upload(file,s.id,'image');imagePaths.push(path);}}
+    const payload={
+     title:title.value.trim(),duration_hours:hours.value?Number(hours.value):null,
+     content:content.value.trim()||null,pdf_path:pdfPath,image_paths:imagePaths,
+     audio_path:audioPath,platform_name:platform.value||null,platform_url:platformUrl.value.trim()||null,
+     video_path:videoPath,video_url:videoUrl.value.trim()||null,
+     min_score:p.evaluation_mode==='per_session'?Number(min.value):12,is_published:pub.checked,
+     updated_at:new Date().toISOString()
+    };
+    const saved=await db.from('training_sessions').update(payload).eq('id',s.id);
+    if(saved.error)throw saved.error;
+    message(editor,'Séance enregistrée. Les contenus publiés seront visibles dans les comptes étudiants.');
+    await manageProgram(host,p);
+   }catch(err){message(form,err.message||'Enregistrement impossible.',true);}
+   finally{save.disabled=false;save.textContent='Enregistrer la séance';}
+  });
+  editor.append(form);
+  if(p.evaluation_mode==='per_session')editor.append(button('Configurer les questions de cette séance',()=>questionManager(host,s,false),'secondary'));
+ };
+ sessions.forEach(s=>{
+  const tile=button('Séance '+s.order_index+' — '+(s.title||'À configurer'),()=>renderEditor(s),'secondary');
+  tile.style.cssText='display:block;width:100%;min-height:82px;text-align:left;padding:16px;border:1px solid #dce5ee;border-radius:12px;background:'+(s.is_published?'#edf8f3':'#fff')+';white-space:normal';
+  tiles.append(tile);
+ });
+ if(!sessions.length)editor.replaceChildren(note('Aucune séance créée pour cette formation.'));
  if(p.evaluation_mode==='final_only'){
- const er=await db.from('final_exams').select('*').eq('program_id',p.id).maybeSingle();if(er.error)throw er.error;const exam=er.data;
- const examPanel=node('details',{class:'lms-panel lms-final-exam-panel'});examPanel.append(node('summary',{text:'Examen final de synthèse'+(exam?' — '+exam.title:' — à programmer')}));host.append(node('div',{class:'lms-divider'}),examPanel);
- const ef=node('form',{class:'lms-grid'}),et=input('text','Titre de l’examen',exam?.title||''),ei=area('Consignes',exam?.instructions||''),em=input('number','12',exam?.min_score??12),start=input('datetime-local','',exam?.scheduled_at?new Date(exam.scheduled_at).toISOString().slice(0,16):''),end=input('datetime-local','',exam?.ends_at?new Date(exam.ends_at).toISOString().slice(0,16):''),ep=node('input',{type:'checkbox'});et.required=true;em.min='0';em.max='20';em.step='.5';ep.checked=!!exam?.is_published;
- ef.append(field('Titre',et),field('Note minimale /20',em),field('Date et heure d’ouverture',start),field('Date et heure de clôture',end),field('Consignes',ei,true),field('Publication',node('span',{class:'lms-check'},[ep,node('span',{text:'Visible par les étudiants'})]),true));const es=node('button',{type:'submit',class:'lms-btn primary',text:exam?'Mettre à jour':'Créer l’examen'});ef.append(node('div',{class:'lms-actions full'},es));ef.addEventListener('submit',async e=>{e.preventDefault();es.disabled=true;try{if(start.value&&end.value&&new Date(end.value)<=new Date(start.value))throw Error('La clôture doit être postérieure à l’ouverture.');const v={program_id:p.id,title:et.value.trim(),instructions:ei.value.trim()||null,min_score:Number(em.value),scheduled_at:start.value?new Date(start.value).toISOString():null,ends_at:end.value?new Date(end.value).toISOString():null,is_published:ep.checked};const r=exam?await db.from('final_exams').update(v).eq('id',exam.id):await db.from('final_exams').insert(v);if(r.error)throw r.error;await manageProgram(host,p);}catch(x){message(ef,x.message,true);}finally{es.disabled=false;}});examPanel.append(ef);if(exam)examPanel.append(button('Gérer les questions de l’examen final',()=>questionManager(host,exam,true),'secondary'));
+  const er=await db.from('final_exams').select('*').eq('program_id',p.id).maybeSingle();if(er.error)throw er.error;
+  const exam=er.data,examPanel=node('details',{class:'lms-panel'});
+  examPanel.append(node('summary',{text:'Examen final de synthèse'+(exam?' — '+exam.title:' — à programmer')}));
+  const ef=node('form',{class:'lms-grid'}),et=input('text','Titre de l’examen',exam?.title||''),ei=area('Consignes',exam?.instructions||''),em=input('number','Note minimale /20',String(exam?.min_score??12));
+  const ep=node('input',{type:'checkbox'});ep.checked=!!exam?.is_published;
+  ef.append(field('Titre',et),field('Note minimale /20',em),field('Consignes',ei,true),field('Publication',node('span',{class:'lms-check'},[ep,node('span',{text:'Visible par les étudiants après les séances'})]),true));
+  const es=node('button',{type:'submit',class:'lms-btn primary',text:exam?'Mettre à jour':'Créer l’examen'});ef.append(es);
+  ef.addEventListener('submit',async e=>{e.preventDefault();es.disabled=true;try{const v={program_id:p.id,title:et.value.trim(),instructions:ei.value.trim()||null,min_score:Number(em.value),is_published:ep.checked};const r=exam?await db.from('final_exams').update(v).eq('id',exam.id):await db.from('final_exams').insert(v);if(r.error)throw r.error;await manageProgram(host,p);}catch(err){message(ef,err.message,true);}finally{es.disabled=false;}});
+  examPanel.append(ef);if(exam)examPanel.append(button('Gérer les questions de l’examen final',()=>questionManager(host,exam,true),'secondary'));host.append(examPanel);
  }
-
 }
+
 async function questionManager(host,parent,final){
  const table=final?'final_exam_questions':'training_questions',fk=final?'final_exam_id':'session_id';const r=await db.from(table).select('*').eq(fk,parent.id).order('order_index');if(r.error){message(host,r.error.message,true);return;}
  const panel=node('section',{class:'lms-card'});panel.append(node('h4',{text:final?'Questions de l’examen final':'Évaluation de la séance '+parent.order_index}));
@@ -289,9 +394,16 @@ async function showProgram(card,p){
 async function openSession(host,s,evaluationMode='per_session'){
  host.replaceChildren(button('← Retour au programme',()=>mount(false),'secondary'),node('h4',{text:'Séance '+s.order_index+' — '+s.title}));
  const r=await db.from('training_sessions').select('*').eq('id',s.id).single();if(r.error){host.append(note(r.error.message,true));return;}const x=r.data;
- if(x.image_url&&safeUrl(x.image_url))host.append(node('img',{src:safeUrl(x.image_url),alt:x.title||'Illustration de la séance',style:'display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0'}));
+ const signed=async path=>{if(!path)return null;const {data,error}=await db.storage.from('ifpasp-student-work').createSignedUrl(path,3600);if(error)throw error;return data.signedUrl;};
+ if(x.duration_hours)host.append(node('p',{class:'lms-meta',text:'Durée : '+x.duration_hours+' heure(s)'}));
  if(x.content)host.append(node('div',{class:'lms-content'},x.content));
- if(x.video_url&&safeUrl(x.video_url))host.append(node('p',{},node('a',{href:safeUrl(x.video_url),target:'_blank',rel:'noopener noreferrer',text:'Regarder la vidéo ↗'})));
+ if(x.pdf_path){try{const url=await signed(x.pdf_path);host.append(node('p',{},node('a',{href:url,target:'_blank',rel:'noopener noreferrer',text:'📄 Télécharger le support PDF ↗'})));}catch(e){host.append(note('Support PDF indisponible : '+e.message,true));}}
+ for(const path of (Array.isArray(x.image_paths)?x.image_paths:[])){try{const url=await signed(path);host.append(node('img',{src:url,alt:'Illustration de la séance',style:'display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0'}));}catch(e){host.append(note('Une image de la séance est indisponible.',true));}}
+ if(x.image_url&&safeUrl(x.image_url))host.append(node('img',{src:safeUrl(x.image_url),alt:x.title||'Illustration de la séance',style:'display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0'}));
+ if(x.audio_path){try{const url=await signed(x.audio_path);host.append(node('div',{class:'lms-card'},[node('strong',{text:'Écouter le cours audio'}),node('audio',{controls:'controls',src:url,style:'width:100%;margin-top:10px'})]));}catch(e){host.append(note('Audio indisponible : '+e.message,true));}}
+ if(x.platform_url&&safeUrl(x.platform_url))host.append(node('p',{},node('a',{href:safeUrl(x.platform_url),target:'_blank',rel:'noopener noreferrer',text:'Rejoindre le cours sur '+(x.platform_name||'la plateforme en ligne')+' ↗'})));
+ if(x.video_path){try{const url=await signed(x.video_path);host.append(node('video',{controls:'controls',preload:'metadata',src:url,style:'width:100%;max-height:460px;border-radius:12px;margin:12px 0;background:#101820'}));}catch(e){host.append(note('Vidéo indisponible : '+e.message,true));}}
+ if(x.video_url&&safeUrl(x.video_url))host.append(node('p',{},node('a',{href:safeUrl(x.video_url),target:'_blank',rel:'noopener noreferrer',text:'Regarder la vidéo en ligne ↗'})));
  if(x.material_url&&safeUrl(x.material_url))host.append(node('p',{},node('a',{href:safeUrl(x.material_url),target:'_blank',rel:'noopener noreferrer',text:'Consulter le document ↗'})));
  if(evaluationMode==='final_only'){host.append(note('Cette formation prévoit une seule évaluation à la fin de toutes les séances.'));return;}
  const qr=await db.from('training_questions').select('id,prompt,question_type,options,points').eq('session_id',s.id).order('order_index');if(qr.error){host.append(note(qr.error.message,true));return;}if(!qr.data?.length){host.append(note('Évaluation de cette séance en préparation.',true));return;}
@@ -314,6 +426,7 @@ async function openSession(host,s,evaluationMode='per_session'){
  }catch(err){message(form,err.message,true);}finally{send.disabled=false;}});
  host.append(form);
 }
+
 async function openFinal(host,exam){
  const now=Date.now(),opens=exam.scheduled_at?new Date(exam.scheduled_at).getTime():0,closes=exam.ends_at?new Date(exam.ends_at).getTime():Infinity;if(now<opens||now>=closes){mount(false);return;}
  host.replaceChildren(button(exam.program_id?'← Retour au programme':'← Retour aux examens',()=>mount(false),'secondary'),node('h3',{text:exam.title}),node('p',{class:'lms-content',text:exam.instructions||'Examen de synthèse'}));
