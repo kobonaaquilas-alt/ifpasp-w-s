@@ -76,6 +76,7 @@ try {
   assert(lmsSource.includes("downloadTranscript") && lmsSource.includes("RELEVÉ PROVISOIRE DE NOTES"), "Le relevé provisoire PDF est absent");
   assert(lmsSource.includes("accept:'application/pdf,.pdf'") && lmsSource.includes("Format obligatoire : PDF uniquement"), "Le dépôt PDF obligatoire des épreuves est absent");
   assert(lmsSource.includes("Examens rendus") && lmsSource.includes("Évaluations de formation") && lmsSource.includes("Donner la note à l’étudiant"), "Les files de correction des examens et évaluations ne sont pas intégrées");
+  assert(lmsSource.includes("review_training_attempt_score") && lmsSource.includes("review_final_exam_attempt_score") && lmsSource.includes("Note définitive sur 20"), "La saisie administrative de la note finale sur 20 est absente");
 
   // Le test d'authentification dépend de la disponibilité de Supabase ;
   // le contrôle des interactions publiques est effectué indépendamment.
