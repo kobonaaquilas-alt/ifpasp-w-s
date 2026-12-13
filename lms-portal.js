@@ -656,7 +656,7 @@ async function renderStudent(root){
  if(diplomaResult.error)throw diplomaResult.error;
  const cursusActions=node('div',{class:'lms-actions'});
  if(records.length)cursusActions.append(button('Télécharger mon relevé provisoire PDF',async()=>{try{await downloadTranscript(records,student,semesterCount);}catch(e){message(panel,e.message,true);}},'secondary'));
- if(diplomaResult.data?.eligible)cursusActions.append(button('Demander / télécharger mon diplôme',async()=>{try{await downloadDiploma({title:student?.filiere||'Formation',domain:'Filière complète'});}catch(e){message(panel,e.message,true);}},'primary'));
+ if(diplomaResult.data?.eligible)cursusActions.append(button('Télécharger mon diplôme',async()=>{try{await downloadDiploma({title:student?.filiere||'Formation',domain:'Filière complète'});}catch(e){message(panel,e.message,true);}},'primary'));
  else panel.append(note('Le diplôme sera proposé uniquement après validation de toutes les matières de votre filière, tous semestres confondus.'));
  if(cursusActions.childNodes.length)panel.append(cursusActions);
  root.append(panel);
