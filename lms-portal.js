@@ -163,7 +163,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  async function programManager(host,viewMode='all'){
   const [sr,pr]=await Promise.all([db.from('training_subjects').select('*').order('filiere').order('name'),db.from('training_programs').select('*').order('created_at',{ascending:false})]);
   if(sr.error)throw sr.error;if(pr.error)throw pr.error;
-  const subjects=sr.data||[],programList=pr.data||[],tracks=[...new Set(students.map(s=>s.filiere).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const subjects=sr.data||[],programList=pr.data||[],const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];const tracks=[...new Set([...catalog,...students.map(s=>s.filiere).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'fr'));
   if(viewMode!=='list'){
    const create=node('details',{class:'lms-panel lms-create',open:viewMode==='create'}),summary=node('summary',{text:'＋ Programmer une formation'}),form=node('form',{class:'lms-grid'});
    const filiere=select([{value:'__all__',label:'Toutes les filières — matières communes'},...tracks.map(x=>({value:x,label:x}))],'Choisir une filière');
