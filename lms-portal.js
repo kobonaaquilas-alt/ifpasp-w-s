@@ -144,7 +144,8 @@ async function openSession(host,s,evaluationMode='per_session'){
  if(x.content)host.append(node('div',{class:'lms-content'},x.content));
  if(x.video_url&&safeUrl(x.video_url))host.append(node('p',{},node('a',{href:safeUrl(x.video_url),target:'_blank',rel:'noopener noreferrer',text:'Regarder la vidéo ↗'})));
  if(x.material_url&&safeUrl(x.material_url))host.append(node('p',{},node('a',{href:safeUrl(x.material_url),target:'_blank',rel:'noopener noreferrer',text:'Consulter le document ↗'})));
- if(evaluationMode==='final_only'){host.append(note('Cette formation prévoit une seule évaluation à la fin de toutes les séances.'));return;}\n const qr=await db.from('training_questions').select('id,prompt,question_type,options,points').eq('session_id',s.id).order('order_index');if(qr.error){host.append(note(qr.error.message,true));return;}if(!qr.data?.length){host.append(note('Évaluation de cette séance en préparation.',true));return;}
+ if(evaluationMode==='final_only'){host.append(note('Cette formation prévoit une seule évaluation à la fin de toutes les séances.'));return;}
+ const qr=await db.from('training_questions').select('id,prompt,question_type,options,points').eq('session_id',s.id).order('order_index');if(qr.error){host.append(note(qr.error.message,true));return;}if(!qr.data?.length){host.append(note('Évaluation de cette séance en préparation.',true));return;}
  const form=node('form');form.append(node('h4',{text:'Évaluation obligatoire — note minimale '+x.min_score+'/20'}));
  qr.data.forEach((q,i)=>{const b=node('div',{class:'lms-question'});b.append(node('strong',{text:(i+1)+'. '+q.prompt+' ('+q.points+' pt(s))'}));
   if(q.question_type==='multiple_choice')(q.options||[]).forEach(o=>{const z=node('input',{type:'radio',name:q.id,value:o,required:true,'data-q':q.id});b.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
