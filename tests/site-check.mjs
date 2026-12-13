@@ -66,12 +66,16 @@ try {
   assert(lmsResponse.ok(), "Le module LMS n'est pas accessible");
   const lmsSource = await lmsResponse.text();
   assert(lmsSource.includes("submit_training_assessment") && lmsSource.includes("submit_final_assessment"), "Les soumissions des évaluations et de l'examen final ne sont pas intégrées");
-  assert(lmsSource.includes("diploma_eligible") && lmsSource.includes("answer.required"), "La validation du diplôme ou le contrôle des bonnes réponses est absent");
-  assert(lmsSource.includes("downloadDiploma") && lmsSource.includes("Télécharger mon diplôme PDF"), "Le téléchargement du diplôme PDF est absent");
+  assert(lmsSource.includes("get_student_diploma_status") && lmsSource.includes("answer.required"), "La validation du diplôme sur toutes les matières ou le contrôle des bonnes réponses est absent");
+  assert(lmsSource.includes("downloadDiploma") && lmsSource.includes("Télécharger mon diplôme") && lmsSource.includes("Toutes les matières de la filière ont été validées"), "Le téléchargement du diplôme soumis à validation de toute la filière est absent");
   assert(lmsSource.includes("uploadStudentFile") && lmsSource.includes("ifpasp-student-work") && lmsSource.includes("createSignedUrl"), "Le dépôt sécurisé et la consultation des travaux pratiques sont absents");
   assert(lmsSource.includes("Cursus scolaire") && lmsSource.includes("Programmer les matières"), "Le cursus scolaire ou le catalogue des matières par filière est absent");
   assert(lmsSource.includes("start_paper_exam") && lmsSource.includes("submit_paper_exam") && lmsSource.includes("paper_time_limit_minutes") && lmsSource.includes("Temps restant"), "Les épreuves papier chronométrées ne sont pas intégrées");
-  assert(lmsSource.includes("Une seule tentative") && lmsSource.includes("La séance suivante est débloquée") && lmsSource.includes("Toutes les séances sont validées"), "La tentative unique, la progression automatique ou la règle du diplôme est absente");
+  assert(lmsSource.includes("Une seule tentative") && lmsSource.includes("La séance suivante est débloquée") && lmsSource.includes("toutes les matières de votre filière"), "La tentative unique, la progression automatique ou la règle du diplôme est absente");
+  assert(lmsSource.includes("semester_number") && lmsSource.includes("Semestre ") && lmsSource.includes("filiere_curricula"), "La répartition des matières par semestre est absente");
+  assert(lmsSource.includes("downloadTranscript") && lmsSource.includes("RELEVÉ PROVISOIRE DE NOTES"), "Le relevé provisoire PDF est absent");
+  assert(lmsSource.includes("accept:'application/pdf,.pdf'") && lmsSource.includes("Format obligatoire : PDF uniquement"), "Le dépôt PDF obligatoire des épreuves est absent");
+  assert(lmsSource.includes("Examens rendus") && lmsSource.includes("Évaluations de formation") && lmsSource.includes("Donner la note à l’étudiant"), "Les files de correction des examens et évaluations ne sont pas intégrées");
 
   // Le test d'authentification dépend de la disponibilité de Supabase ;
   // le contrôle des interactions publiques est effectué indépendamment.
