@@ -467,17 +467,17 @@ async function renderStudent(root){
  const records=[];
  for(const subject of subjects){
   const p=programs.find(x=>x.subject_id===subject.id);
-  let composed=false,validated=false,pending=false,detail='Formation non encore programmée';
+  let composed=false,validated=false,pending=false,inProgress=false,detail='Formation non encore programmée';
   if(p){
    const progress=await db.rpc('get_training_program_progress',{p_program_id:p.id});
    if(!progress.error&&progress.data){
     const d=progress.data,sessions=(d.sessions||[]);
     if(d.evaluation_mode==='final_only'){
      const exam=await db.from('final_exams').select('id').eq('program_id',p.id).maybeSingle();
-     if(exam.data){const [a,b]=await Promise.all([db.from('final_exam_attempts').select('id,status').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1),db.from('paper_exam_attempts').select('id,status').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1)]);const attempts=[...(a.data||[]),...(b.data||[])];composed=attempts.some(x=>x.status!=='started');pending=attempts.some(x=>x.status==='pending_review');}
-    }else{composed=sessions.length>0&&sessions.every(x=>Number(x.attempt_count)>0&&x.last_status!=='started');pending=sessions.some(x=>x.last_status==='pending_review');}
+     if(exam.data){const [a,b]=await Promise.all([db.from('final_exam_attempts').select('id,status').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1),db.from('paper_exam_attempts').select('id,status').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1)]);const attempts=[...(a.data||[]),...(b.data||[])];composed=attempts.some(x=>x.status!=='started');pending=attempts.some(x=>x.status==='pending_review');inProgress=attempts.some(x=>x.status==='started');}
+    }else{composed=sessions.length>0&&sessions.every(x=>Number(x.attempt_count)>0&&x.last_status!=='started');pending=sessions.some(x=>x.last_status==='pending_review');inProgress=sessions.some(x=>x.last_status==='started');}
     validated=!!d.diploma_eligible;
-    detail=validated?'Matière validée':pending?'Composée — correction en attente':composed?'Composée — non validée':sessions.some(x=>x.last_status==='started')?'Épreuve en cours':'À composer';
+    detail=validated?'Matière validée':pending?'Composée — correction en attente':composed?'Composée — non validée':inProgress?'Épreuve en cours':'À composer';
    }
   }
   records.push({subject,program:p,composed,validated,pending,detail});
