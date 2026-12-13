@@ -386,7 +386,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  };
  Object.values(formatInputs).forEach(c=>c.addEventListener('change',refreshFormats));
  form.append(field('Type d’examen',kind),field('Filière concernée',filiere),subjectPicker,field('Intitulé de l’examen',title),field('Parcours (facultatif)',parcours),field('Niveau (facultatif)',level),field('Durée globale (minutes)',duration),field('Note minimale /20',min),field('Date et heure d’ouverture',start),field('Date et heure de clôture',end),field('Consignes et contexte',instructions,true),node('div',{class:'lms-field full'},[node('span',{text:'Modalités de l’épreuve — choisissez une ou plusieurs options'}),formats]),paperBlock,questionAdders,questionBlocks,field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Rendre visible aux étudiants concernés'})]),true));
- const save=node('button',{type:'submit',class:'lms-btn primary',text:editing?'Enregistrer les modifications':'Créer et enregistrer tout l’examen'});form.append(node('div',{class:'lms-actions full'},save));host.replaceChildren(form);
+ const save=node('button',{type:'submit',class:'lms-btn primary',text:editing?'Enregistrer les modifications':'Créer et enregistrer tout l’examen'});form.append(node('div',{class:'lms-actions full'},save));host.replaceChildren(form);refreshFormats();
  if(editing){
   title.value=editing.title||'';kind.value=editing.exam_type==='semester_end'?'semester_end':'subject_end';filiere.value=editing.filiere||'__all__';refreshSubjects();parcours.value=editing.parcours||'';level.value=editing.study_level||'';instructions.value=editing.instructions||'';duration.value=editing.duration_minutes||60;min.value=editing.min_score||12;start.value=editing.scheduled_at?new Date(editing.scheduled_at).toISOString().slice(0,16):'';end.value=editing.ends_at?new Date(editing.ends_at).toISOString().slice(0,16):'';published.checked=!!editing.is_published;
   const linked=await db.from('final_exam_subjects').select('subject_id').eq('final_exam_id',editing.id);if(linked.error)throw linked.error;
@@ -396,7 +396,6 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   const existing=await db.from('final_exam_questions').select('*').eq('final_exam_id',editing.id).order('order_index');if(existing.error)throw existing.error;
   for(const q of (existing.data||[])){if(!formatInputs[q.question_type]?.checked)continue;makeQuestion(q.question_type);const row=questionRows[questionRows.length-1];row.existingId=q.id;row.prompt.value=q.prompt;row.points.value=q.points;row.options.value=(q.options||[]).join('\n');if(q.question_type==='true_false')row.tf.value='true';if(q.subject_id)row.subject.value=q.subject_id;}
  }
- refreshFormats();
  form.addEventListener('submit',async e=>{
   e.preventDefault();save.disabled=true;
   try{
@@ -741,15 +740,16 @@ async function renderStudent(root){
    }
    detail=validated?'Matière validée':pending?'Composée — correction en attente':composed?'Composée — non validée':inProgress?'Épreuve en cours':'À composer';
   }
-  const subjectExam=await db.from('final_exams').select('id').is('program_id',null).eq('subject_id',subject.id).eq('is_published',true).maybeSingle();
+  const subjectLink=await db.from('final_exam_subjects').select('final_exam_id').eq('subject_id',subject.id).limit(1).maybeSingle();if(subjectLink.error)throw subjectLink.error;
+  const subjectExam=subjectLink.data?await db.from('final_exams').select('id').eq('id',subjectLink.data.final_exam_id).eq('is_published',true).maybeSingle():await db.from('final_exams').select('id').is('program_id',null).eq('subject_id',subject.id).eq('is_published',true).maybeSingle();
   if(subjectExam.error)throw subjectExam.error;
   if(subjectExam.data){
-   const [a,b]=await Promise.all([db.from('final_exam_attempts').select('status,passed,score').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id),db.from('paper_exam_attempts').select('status,score,deadline_at').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id)]);
+   const [a,b]=await Promise.all([db.from('final_exam_attempts').select('status,passed,score,subject_scores').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id),db.from('paper_exam_attempts').select('status,score,deadline_at,subject_scores').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id)]);
    if(a.error)throw a.error;if(b.error)throw b.error;
    const attempts=[...(a.data||[]),...(b.data||[]).map(x=>({...x,status:x.status==='started'&&new Date(x.deadline_at).getTime()<=Date.now()?'expired':x.status}))];
-   const examComposed=attempts.some(x=>x.status!=='started'),examPending=attempts.some(x=>x.status==='pending_review'),examInProgress=attempts.some(x=>x.status==='started'),examPassed=attempts.some(x=>x.passed===true||x.status==='passed');
+   const examComposed=attempts.some(x=>x.status!=='started'),examPending=attempts.some(x=>x.status==='pending_review'),examInProgress=attempts.some(x=>x.status==='started'),examAttempt=attempts.find(x=>x.status!=='started'),subjectMark=examAttempt?.subject_scores?.[subject.id],examPassed=subjectMark?subjectMark.passed===true:(examAttempt?.passed===true||examAttempt?.status==='passed');
    composed=composed||examComposed;pending=pending||examPending;inProgress=inProgress||examInProgress;validated=p?validated&&examPassed:examPassed;
-   score=attempts.find(x=>x.score!==null&&x.score!==undefined)?.score??score;
+   score=subjectMark?.score??examAttempt?.score??score;
    detail=validated?'Matière validée':pending?'Composée — correction en attente':composed?'Composée — non validée':inProgress?'Épreuve en cours':!p?'À composer':detail;
   }
   records.push({subject,program:p,semester:Number(subject.semester_number)||1,composed,validated,pending,inProgress,score,detail});
@@ -780,14 +780,14 @@ async function renderStudent(root){
  for(const p of programs){const card=node('article',{class:'lms-card'});card.append(node('h3',{text:p.title}),node('p',{class:'lms-meta',text:(p.domain||'Formation générale')+' · '+(p.filiere||'Toutes les filières')+' · '+(p.parcours||'Tous parcours')}));if(p.description)card.append(node('p',{class:'lms-content',text:p.description}));card.append(button('Afficher mon programme',()=>showProgram(card,p)));root.append(card);}
  const independent=await db.from('final_exams').select('*').is('program_id',null).eq('is_published',true).order('scheduled_at',{ascending:true});
  const eligible=(independent.data||[]).filter(ex=>student?.enrollment_status==='validated'&&(!ex.filiere||ex.filiere===student.filiere)&&(!ex.parcours||ex.parcours===student.parcours)&&(!ex.study_level||ex.study_level===student.study_level));
- if(!independent.error&&eligible.length){const examPanel=node('section',{class:'lms-panel'});examPanel.append(node('h3',{text:'Examens programmés'}));for(const ex of eligible){const card=node('article',{class:'lms-card'});card.append(node('h4',{text:ex.title}),node('p',{class:'lms-meta',text:({weekend:'Examen de fin de semaine',fin_formation:'Examen de fin de formation',autre:'Autre examen'})[ex.exam_type]+' · '+(ex.filiere||'Toutes les filières')+' · '+(ex.scheduled_at?new Date(ex.scheduled_at).toLocaleString('fr-FR'):'Date à venir')+' · '+(ex.duration_minutes||'—')+' min'}));if(ex.instructions)card.append(node('p',{class:'lms-content',text:ex.instructions}));card.append(button(ex.paper_path?'Voir mon épreuve':'Commencer l’examen',()=>openFinal(card,ex)));examPanel.append(card);}root.append(examPanel);}
+ if(!independent.error&&eligible.length){const examPanel=node('section',{class:'lms-panel'});examPanel.append(node('h3',{text:'Examens programmés'}));for(const ex of eligible){const card=node('article',{class:'lms-card'});card.append(node('h4',{text:ex.title}),node('p',{class:'lms-meta',text:({weekend:'Examen de fin de semaine',fin_formation:'Examen de fin de formation',autre:'Autre examen',subject_end:'Examen de fin de matière',semester_end:'Examen de fin de semestre'})[ex.exam_type]+' · '+(ex.filiere||'Toutes les filières')+' · '+(ex.scheduled_at?new Date(ex.scheduled_at).toLocaleString('fr-FR'):'Date à venir')+' · '+(ex.duration_minutes||'—')+' min'}));if(ex.instructions)card.append(node('p',{class:'lms-content',text:ex.instructions}));card.append(button(ex.paper_path?'Voir mon épreuve':'Commencer l’examen',()=>openFinal(card,ex)));examPanel.append(card);}root.append(examPanel);}
  const claim=node('details',{class:'lms-panel'}),form=node('form',{class:'lms-grid'}),subject=input('text','Objet de la réclamation'),body=area('Décrivez clairement votre difficulté ou votre demande');subject.required=true;body.required=true;form.append(field('Objet',subject),field('Votre message',body,true));const send=node('button',{type:'submit',class:'lms-btn primary',text:'Envoyer la réclamation'});form.append(node('div',{class:'lms-actions full'},send));claim.append(node('summary',{text:'✉  Mes réclamations et demandes'}),form);root.append(claim);
  form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;try{const u=await db.auth.getUser();if(u.error||!u.data.user)throw Error('Session étudiant introuvable.');const saved=await db.from('student_claims').insert({student_id:u.data.user.id,subject:subject.value.trim(),message:body.value.trim()});if(saved.error)throw saved.error;form.reset();message(form,'Votre réclamation a été envoyée à l’administration.');}catch(x){message(form,x.message,true);}finally{send.disabled=false;}});
  const mine=await db.from('student_claims').select('subject,status,admin_response,created_at').order('created_at',{ascending:false});if(!mine.error&&(mine.data||[]).length){const list=node('div');mine.data.forEach(c=>list.append(node('article',{class:'lms-card'},[node('strong',{text:c.subject}),node('p',{class:'lms-meta',text:(c.status==='resolved'?'Résolue':c.status==='in_review'?'En cours de traitement':'En attente')+' · '+new Date(c.created_at).toLocaleDateString('fr-FR')}),c.admin_response?node('p',{class:'lms-content',text:'Réponse : '+c.admin_response}):null])));claim.append(list);}
 }
 async function showProgram(card,p){
  card.querySelector('.lms-program-detail')?.remove();
- const d=node('div',{class:'lms-program-detail'});card.append(d);
+ const d=node('div',{class:'lms-program-detail'});card.append(d);jumpTo(d);
  const r=await db.rpc('get_training_program_progress',{p_program_id:p.id});
  if(r.error){d.append(note(r.error.message,true));return;}
  const allSessions=r.data.sessions||[],ss=allSessions.filter(s=>s.is_published),passed=ss.filter(s=>s.passed).length,total=allSessions.length;
@@ -808,7 +808,7 @@ async function showProgram(card,p){
  if(r.data.final_exam_available){
   const ex=await db.from('final_exams').select('*').eq('program_id',p.id).maybeSingle();if(ex.error){d.append(note(ex.error.message,true));return;}
   if(ex.data){
-   const c=node('div',{class:'lms-card'},[node('h3',{text:'Examen final : '+ex.data.title}),node('p',{class:'lms-meta',text:'Note minimale : '+ex.data.min_score+'/20'})]);
+   const c=node('div',{class:'lms-card'},[node('h3',{text:'Examen final : '+ex.data.title}),node('p',{class:'lms-meta',text:'Note minimale : '+ex.data.min_score+'/20'})]);jumpTo(c);
    if(ex.data.instructions)c.append(node('p',{class:'lms-content',text:ex.data.instructions}));
    const status=node('p',{class:'lms-note'}),actions=node('div',{class:'lms-actions'});c.append(status,actions);
    const refreshExamWindow=()=>{const now=Date.now(),opens=ex.data.scheduled_at?new Date(ex.data.scheduled_at).getTime():0,closes=ex.data.ends_at?new Date(ex.data.ends_at).getTime():Infinity;actions.replaceChildren();if(now<opens){status.textContent='Examen verrouillé — ouverture le '+new Date(opens).toLocaleString('fr-FR');status.classList.add('bad');}else if(now>=closes){status.textContent='Examen terminé — les réponses ne sont plus acceptées.';status.classList.add('bad');}else{status.textContent='Examen ouvert'+(Number.isFinite(closes)?' jusqu’au '+new Date(closes).toLocaleString('fr-FR'):'')+'.';status.classList.remove('bad');actions.append(button(ex.data.paper_path?'Voir mon épreuve':'Commencer l’examen',()=>openFinal(c,ex.data)));}};
@@ -822,7 +822,7 @@ async function refreshStudentAfterAttempt(text,bad=false){
 }
 async function openPaperExam(host,target,kind){
  const id=target.id,session=kind==='session',minutes=Number(target.paper_time_limit_minutes||0),path=target.paper_path;
- if(!session)host.replaceChildren(button('← Retour au parcours',()=>mount(false),'secondary'),node('h4',{text:target.title||'Épreuve à composer'}));
+ if(!session)host.replaceChildren(button('← Retour au parcours',()=>mount(false),'secondary'),node('h4',{text:target.title||'Épreuve à composer'}));jumpTo(host);
  const userResult=await db.auth.getUser(),user=userResult.data?.user;if(userResult.error||!user)throw Error('Session étudiant introuvable.');
  if(!path||minutes<1){host.append(note('Épreuve non configurée correctement par l’administration.',true));return;}
  const existing=await db.from('paper_exam_attempts').select('*').eq(session?'session_id':'final_exam_id',id).eq('student_id',user.id).order('created_at',{ascending:false}).limit(1);
@@ -863,7 +863,7 @@ async function openPaperExam(host,target,kind){
  host.append(button('Voir mon épreuve',()=>start().catch(e=>message(host,e.message,true)),'primary'));
 }
 async function openSession(host,s,evaluationMode='per_session'){
- host.replaceChildren(button('← Retour au programme',()=>mount(false),'secondary'),node('h4',{text:'Séance '+s.order_index+' — '+s.title}));
+ host.replaceChildren(button('← Retour au programme',()=>mount(false),'secondary'),node('h4',{text:'Séance '+s.order_index+' — '+s.title}));jumpTo(host);
  const r=await db.from('training_sessions').select('*').eq('id',s.id).single();if(r.error){host.append(note(r.error.message,true));return;}const x=r.data;
  const signed=async path=>{if(!path)return null;const {data,error}=await db.storage.from('ifpasp-student-work').createSignedUrl(path,3600);if(error)throw error;return data.signedUrl;};
  if(x.duration_hours)host.append(node('p',{class:'lms-meta',text:'Durée : '+x.duration_hours+' '+(x.duration_unit==='minutes'?'minute(s)':'heure(s)')}));
@@ -884,6 +884,7 @@ async function openSession(host,s,evaluationMode='per_session'){
  const form=node('form');form.append(node('h4',{text:'Évaluation obligatoire — note minimale '+x.min_score+'/20'}));
  qr.data.forEach((q,i)=>{const b=node('div',{class:'lms-question'});b.append(node('strong',{text:(i+1)+'. '+q.prompt+' ('+q.points+' pt(s))'}));
   if(q.question_type==='multiple_choice')(q.options||[]).forEach(o=>{const z=node('input',{type:'radio',name:q.id,value:o,required:true,'data-q':q.id});b.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
+  else if(q.question_type==='multiple_select')(q.options||[]).forEach(o=>{const z=node('input',{type:'checkbox',value:o,'data-q':q.id,'data-kind':'multi'});b.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
   else if(q.question_type==='true_false'){const z=select([{value:'true',label:'Vrai'},{value:'false',label:'Faux'}]);z.required=true;z.dataset.q=q.id;z.dataset.kind='boolean';b.append(z);}
   else if(q.question_type==='file_upload'){const z=node('input',{type:'file',accept:'application/pdf,.pdf',required:true});z.dataset.q=q.id;z.dataset.kind='file';b.append(z,node('p',{class:'lms-small',text:'Déposez votre travail au format PDF uniquement (15 Mo maximum).'}));}
   else{const z=area('Votre réponse');z.required=true;z.dataset.q=q.id;b.append(z);}
@@ -893,7 +894,7 @@ async function openSession(host,s,evaluationMode='per_session'){
  form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;try{
   const {data:{user},error:userError}=await db.auth.getUser();if(userError||!user)throw Error('Session étudiant introuvable.');
   const answers={};for(const z of form.querySelectorAll('[data-q]')){if(z.type==='radio'){if(z.checked)answers[z.dataset.q]=z.value;}else if(z.dataset.kind==='file'){answers[z.dataset.q]=await uploadStudentFile(z.files[0],user.id,s.id);}else answers[z.dataset.q]=z.dataset.kind==='boolean'?z.value==='true':z.value;}
-  if(Object.keys(answers).length!==qr.data.length)throw Error('Répondez à toutes les questions et joignez les fichiers demandés.');
+  if(Object.keys(answers).length!==qr.data.length||qr.data.some(q=>q.question_type==='multiple_select'&&!(answers[q.id]||[]).length))throw Error('Répondez à toutes les questions et joignez les fichiers demandés.');
   const out=await db.rpc('submit_training_assessment',{p_session_id:s.id,p_answers:answers});if(out.error)throw out.error;
   const resultText=out.data.status==='pending_review'?'Évaluation et pièces jointes envoyées. Correction manuelle en attente.':'Résultat : '+out.data.score+'/20 — '+(out.data.passed?'Séance validée. La séance suivante est maintenant accessible.':'Séance non validée. La séance suivante est maintenant accessible ; cette matière reste non validée.');
   await refreshStudentAfterAttempt(resultText,!out.data.passed&&out.data.status!=='pending_review');
@@ -903,11 +904,11 @@ async function openSession(host,s,evaluationMode='per_session'){
 
 async function openFinal(host,exam){
  const now=Date.now(),opens=exam.scheduled_at?new Date(exam.scheduled_at).getTime():0,closes=exam.ends_at?new Date(exam.ends_at).getTime():Infinity;if(now<opens||now>=closes){mount(false);return;}
- const prior=await db.from('final_exam_attempts').select('*').eq('final_exam_id',exam.id).order('submitted_at',{ascending:false}).limit(1);if(prior.error)throw prior.error;if(prior.data?.length){const a=prior.data[0];host.replaceChildren(button('← Retour aux examens',()=>mount(false),'secondary'),node('h3',{text:exam.title}),note(a.status==='pending_review'?'Votre copie est en attente de correction.':'Résultat définitif : '+(a.score??'—')+'/20 — '+(a.passed?'Examen validé.':'Examen non validé. Une seule tentative est autorisée.'),!a.passed&&a.status!=='pending_review'),button('Actualiser mon parcours',()=>mount(false),'primary'));return;}
+ const prior=await db.from('final_exam_attempts').select('*').eq('final_exam_id',exam.id).order('submitted_at',{ascending:false}).limit(1);if(prior.error)throw prior.error;if(prior.data?.length){const a=prior.data[0];host.replaceChildren(button('← Retour aux examens',()=>mount(false),'secondary'),node('h3',{text:exam.title}),note(a.status==='pending_review'?'Votre copie est en attente de correction.':'Résultat définitif : '+(a.score??'—')+'/20 — '+(a.passed?'Examen validé.':'Examen non validé. Une seule tentative est autorisée.'),!a.passed&&a.status!=='pending_review'),button('Actualiser mon parcours',()=>mount(false),'primary'));jumpTo(host);return;}
  const paperPrior=await db.from('paper_exam_attempts').select('*').eq('final_exam_id',exam.id).order('created_at',{ascending:false}).limit(1);if(paperPrior.error)throw paperPrior.error;if(paperPrior.data?.length&&!exam.paper_path){const a=paperPrior.data[0];host.replaceChildren(button('← Retour aux examens',()=>mount(false),'secondary'),note(a.status==='pending_review'?'Votre copie papier attend la correction.':a.status==='expired'?'Délai dépassé : examen non validé.':'Épreuve terminée : '+(a.score??'—')+'/20',a.status==='expired'||a.status==='failed'),button('Actualiser mon parcours',()=>mount(false),'primary'));return;}
  if(exam.paper_path){await openPaperExam(host,exam,'final');return;}
- host.replaceChildren(button(exam.program_id?'← Retour au programme':'← Retour aux examens',()=>mount(false),'secondary'),node('h3',{text:exam.title}),node('p',{class:'lms-content',text:exam.instructions||'Examen de synthèse'}));
- const qr=await db.from('final_exam_questions').select('id,prompt,question_type,options,points').eq('final_exam_id',exam.id).order('order_index');if(qr.error){host.append(note(qr.error.message,true));return;}if(!qr.data?.length){host.append(note('Examen non prêt.',true));return;}
+ host.replaceChildren(button(exam.program_id?'← Retour au programme':'← Retour aux examens',()=>mount(false),'secondary'),node('h3',{text:exam.title}),node('p',{class:'lms-content',text:exam.instructions||'Examen de synthèse'}));jumpTo(host);
+ const qr=await db.from('final_exam_questions').select('id,prompt,question_type,options,points,subject_id').eq('final_exam_id',exam.id).order('order_index');if(qr.error){host.append(note(qr.error.message,true));return;}if(!qr.data?.length){host.append(note('Examen non prêt.',true));return;}
  const form=node('form');qr.data.forEach((q,i)=>{const b=node('div',{class:'lms-question'});b.append(node('strong',{text:(i+1)+'. '+q.prompt+' ('+q.points+' pt(s))'}));
   if(q.question_type==='multiple_choice')(q.options||[]).forEach(o=>{const z=node('input',{type:'radio',name:q.id,value:o,required:true,'data-q':q.id});b.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
   else if(q.question_type==='true_false'){const z=select([{value:'true',label:'Vrai'},{value:'false',label:'Faux'}]);z.required=true;z.dataset.q=q.id;z.dataset.kind='boolean';b.append(z);}
@@ -918,7 +919,7 @@ async function openFinal(host,exam){
  const send=node('button',{type:'submit',class:'lms-btn primary',text:'Soumettre l’examen'});form.append(send);
  form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;try{
   const {data:{user},error:userError}=await db.auth.getUser();if(userError||!user)throw Error('Session étudiant introuvable.');
-  const answers={};for(const z of form.querySelectorAll('[data-q]')){if(z.type==='radio'){if(z.checked)answers[z.dataset.q]=z.value;}else if(z.dataset.kind==='file'){answers[z.dataset.q]=await uploadStudentFile(z.files[0],user.id,exam.id);}else answers[z.dataset.q]=z.dataset.kind==='boolean'?z.value==='true':z.value;}
+  const answers={};for(const z of form.querySelectorAll('[data-q]')){if(z.type==='radio'){if(z.checked)answers[z.dataset.q]=z.value;}else if(z.dataset.kind==='multi'){if(!Array.isArray(answers[z.dataset.q]))answers[z.dataset.q]=[];if(z.checked)answers[z.dataset.q].push(z.value);}else if(z.dataset.kind==='file'){answers[z.dataset.q]=await uploadStudentFile(z.files[0],user.id,exam.id);}else answers[z.dataset.q]=z.dataset.kind==='boolean'?z.value==='true':z.value;}
   if(Object.keys(answers).length!==qr.data.length)throw Error('Répondez à toutes les questions et joignez les fichiers demandés.');
   const out=await db.rpc('submit_final_assessment',{p_final_exam_id:exam.id,p_answers:answers});if(out.error)throw out.error;
   const resultText=out.data.status==='pending_review'?'Examen et pièces jointes envoyés. Correction manuelle en attente.':'Résultat : '+out.data.score+'/20 — '+(out.data.passed?'Examen réussi. Votre cursus et votre admissibilité au diplôme sont actualisés.':'Examen non validé.');
