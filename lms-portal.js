@@ -91,6 +91,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  const view=node('section',{class:'lms-admin-view'});view.hidden=true;root.append(dashboard,view);
  const menu=[
   {id:'students',icon:'♙',title:'Informations des étudiants',desc:'Dossiers classés par filière et parcours.',count:students.length,cls:'blue'},
+  {id:'subjects',icon:'▦',title:'Programmer les matières',desc:'Créer le catalogue des matières par filière.',count:null,cls:'blue'},
   {id:'programs',icon:'▤',title:'Formation',desc:'Programmer une formation ou consulter les formations programmées.',count:programs.length,cls:'teal'},
   {id:'exams',icon:'▣',title:'Examen',desc:'Programmer un examen indépendant ou consulter les examens programmés.',count:null,cls:'violet'},
   {id:'claims',icon:'✉',title:'Réclamations',desc:'Consulter et traiter les demandes des étudiants.',count:null,cls:'rose'},
@@ -107,6 +108,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   ]),body);
   try{
    if(id==='students')await studentDirectory(body);
+   if(id==='subjects')await subjectManager(body);
    if(id==='programs'||id==='exams'){const isExam=id==='exams',plural=isExam?'examens':'formations',workspace=node('div'),actions=node('div',{class:'lms-actions'});actions.append(button(isExam?'＋ Programmer un examen':'＋ Programmer une formation',()=>{workspace.replaceChildren();(isExam?standaloneExamManager:programManager)(workspace,'create');},'primary'));actions.append(button('Voir les '+plural+' programmés',()=>{workspace.replaceChildren();(isExam?examDirectory:programManager)(workspace,'list');},'secondary'));body.append(actions,workspace);}
    if(id==='claims')await claimManager(body);
    if(id==='reviews')await reviewQueue(body);
@@ -136,21 +138,53 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   });
   host.append(directory,detail);
  }
+ async function subjectManager(host){
+  const tracks=[...new Set(students.map(s=>s.filiere).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const form=node('form',{class:'lms-panel lms-grid'});
+  const filiere=select([{value:'__all__',label:'Matières communes à toutes les filières'},...tracks.map(x=>({value:x,label:x}))],'Choisir la filière');
+  const count=input('number','Nombre de matières à créer','1');count.min='1';count.max='100';count.step='1';
+  const names=node('div',{class:'lms-grid'}),generate=button('Préparer les champs',()=>{names.replaceChildren();const n=Math.max(1,Math.min(100,Number(count.value)||1));for(let i=1;i<=n;i++){const f=input('text','Nom de la matière '+i);f.required=true;f.dataset.subject='1';names.append(field('Matière '+i,f));}});
+  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Enregistrer les matières'});
+  form.append(field('Filière',filiere),field('Nombre de matières',count),generate,names,save);host.append(form);
+  generate.click();
+  form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{
+   const vals=[...names.querySelectorAll('[data-subject]')].map(x=>x.value.trim()).filter(Boolean);
+   if(vals.length!==Number(count.value))throw Error('Renseignez le nom de chaque matière.');
+   const rows=vals.map(name=>({name,filiere:filiere.value==='__all__'?null:filiere.value}));
+   const ins=await db.from('training_subjects').insert(rows);if(ins.error)throw ins.error;
+   message(form,vals.length+' matière(s) enregistrée(s).');await subjectManager(host);
+  }catch(err){message(form,err.message,true);}finally{save.disabled=false;}});
+  const list=await db.from('training_subjects').select('*').order('filiere').order('name');if(list.error)throw list.error;
+  const grouped=new Map();(list.data||[]).forEach(x=>{const k=x.filiere||'Toutes les filières';if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(x);});
+  for(const [f,arr] of grouped){const box=node('details',{class:'lms-panel'});box.append(node('summary',{text:f+' · '+arr.length+' matière(s)'}));for(const x of arr){const row=node('div',{class:'lms-student-row'},[node('strong',{text:x.name}),button('Supprimer',async()=>{const used=await db.from('training_programs').select('id',{count:'exact',head:true}).eq('subject_id',x.id);if(used.error)throw used.error;if(used.count)throw Error('Cette matière est déjà liée à une formation.');const del=await db.from('training_subjects').delete().eq('id',x.id);if(del.error)message(box,del.error.message,true);else subjectManager(host);},'danger')]);box.append(row);}host.append(box);}
+  if(!list.data?.length)host.append(note('Aucune matière enregistrée pour le moment.'));
+ }
  async function programManager(host,viewMode='all'){
-  const create=node('details',{class:'lms-panel lms-create'}),summary=node('summary',{text:'＋ Nouvelle formation'}),form=node('form',{class:'lms-grid'});
-  const fs=await db.from('profiles').select('filiere').not('filiere','is',null);if(fs.error)throw fs.error;
-  const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];
-  const tracks=[...new Set([...catalog,...(fs.data||[]).map(x=>x.filiere).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'fr'));
-  const title=input('text','Nom de la formation'),domain=input('text','Domaine de formation'),filiere=select([{value:'__all__',label:'Toutes les filières / tous les départements'},...tracks.map(x=>({value:x,label:x}))],'Choisir une filière'),parcours=input('text','Parcours facultatif'),level=input('text','Niveau facultatif'),desc=area('Présentation et objectifs'),count=input('number','Nombre total de séances','5'),mode=select([{value:'per_session',label:'Évaluation après chaque séance'},{value:'final_only',label:'Évaluation finale après toutes les séances'}]),published=node('input',{type:'checkbox'});
-  title.required=true;domain.required=true;count.required=true;count.min='1';count.max='100';count.step='1';mode.required=true;mode.value='per_session';filiere.value='__all__';
-  form.append(field('Nom de la formation',title),field('Domaine',domain),field('Filière concernée',filiere),field('Parcours',parcours),field('Niveau',level),field('Nombre de séances',count),field('Mode d’évaluation',mode),field('Description',desc,true),field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Visible par les étudiants après préparation'})]),true));
-  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Créer et configurer les séances'});form.append(node('div',{class:'lms-actions full'},save));create.append(summary,form);if(viewMode!=='list')host.append(create);
-  form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{const n=Number(count.value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Le nombre de séances doit être compris entre 1 et 100.');const made=await db.from('training_programs').insert({title:title.value.trim(),domain:domain.value.trim(),filiere:filiere.value==='__all__'?null:filiere.value||null,parcours:parcours.value.trim()||null,study_level:level.value.trim()||null,description:desc.value.trim()||null,is_published:published.checked,session_count:n,evaluation_mode:mode.value}).select().single();if(made.error)throw made.error;const rows=Array.from({length:n},(_,i)=>({program_id:made.data.id,order_index:i+1,title:'Séance '+(i+1),is_published:false}));const cr=await db.from('training_sessions').insert(rows);if(cr.error)throw cr.error;create.open=false;host.replaceChildren();await manageProgram(host,made.data);message(host,'Formation créée. Configurez maintenant chaque séance.');}catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
-  const section=node('section');section.append(node('div',{class:'lms-section-head'},[node('h4',{text:'Formations programmées'}),node('span',{class:'lms-count',text:programs.length+' formation(s)'})]));if(viewMode!=='create')host.append(section);
-  const workspace=node('div',{id:'lmsProgramWorkspace'});host.append(workspace);
-  if(!programs.length){if(viewMode!=='create')section.append(note('Aucune formation programmée.'));return;}if(viewMode==='create')return;
-  const wrap=node('div',{class:'lms-table-wrap'}),table=node('table',{class:'lms-admin-table'}),h=node('tr');['Formation','Filière','Séances','Évaluation','Statut',''].forEach(t=>h.append(node('th',{text:t})));const th=node('thead');th.append(h);table.append(th);const tb=node('tbody');
-  programs.forEach(p=>{const tr=node('tr');tr.append(node('td',{},[node('strong',{text:p.title}),node('span',{class:'lms-table-sub',text:p.domain||'Formation générale'})]),node('td',{text:p.filiere||'Toutes les filières'}),node('td',{text:String(p.session_count||0)}),node('td',{text:p.evaluation_mode==='final_only'?'Évaluation finale':'Après chaque séance'}),node('td',{},node('span',{class:'lms-status'+(p.is_published?' good':''),text:p.is_published?'Publié':'Brouillon'})));const a=node('td');a.append(button('Ouvrir',async()=>{await manageProgram(workspace,p);workspace.scrollIntoView({behavior:'smooth',block:'start'});},'secondary'));tr.append(a);tb.append(tr);});table.append(tb);wrap.append(table);section.append(wrap);
+  const [sr,pr]=await Promise.all([db.from('training_subjects').select('*').order('filiere').order('name'),db.from('training_programs').select('*').order('created_at',{ascending:false})]);
+  if(sr.error)throw sr.error;if(pr.error)throw pr.error;
+  const subjects=sr.data||[],programList=pr.data||[],tracks=[...new Set(students.map(s=>s.filiere).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  if(viewMode!=='list'){
+   const create=node('details',{class:'lms-panel lms-create',open:viewMode==='create'}),summary=node('summary',{text:'＋ Programmer une formation'}),form=node('form',{class:'lms-grid'});
+   const filiere=select([{value:'__all__',label:'Toutes les filières — matières communes'},...tracks.map(x=>({value:x,label:x}))],'Choisir une filière');
+   const subject=select([],'Choisir une matière'),title=input('text','Intitulé de la formation'),domain=input('text','Domaine de formation','Formation professionnelle'),parcours=input('text','Parcours facultatif'),level=input('text','Niveau facultatif'),desc=area('Présentation et objectifs'),count=input('number','Nombre total de séances','5'),mode=select([{value:'per_session',label:'Évaluation après chaque séance'},{value:'final_only',label:'Évaluation finale après toutes les séances'}]),published=node('input',{type:'checkbox'});
+   title.required=true;title.readOnly=true;subject.required=true;count.required=true;count.min='1';count.max='100';count.step='1';mode.value='per_session';
+   const refreshSubjects=()=>{const f=filiere.value;const available=subjects.filter(x=>f==='__all__'?!x.filiere:(x.filiere===null||x.filiere===f));subject.replaceChildren(node('option',{value:'',text:available.length?'Choisir une matière':'Aucune matière programmée pour cette sélection'}));available.forEach(x=>subject.append(node('option',{value:x.id,text:x.name})));subject.value='';title.value='';};
+   filiere.value='__all__';refreshSubjects();filiere.addEventListener('change',refreshSubjects);subject.addEventListener('change',()=>{const s=subjects.find(x=>x.id===subject.value);title.value=s?.name||'';});
+   form.append(field('Filière concernée',filiere),field('Matière à programmer',subject),field('Intitulé de la formation',title),field('Domaine',domain),field('Parcours',parcours),field('Niveau',level),field('Nombre de séances',count),field('Mode d’évaluation',mode),field('Description',desc,true),field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Visible par les étudiants après préparation'})]),true));
+   const save=node('button',{type:'submit',class:'lms-btn primary',text:'Créer et configurer les séances'});form.append(node('div',{class:'lms-actions full'},save));create.append(summary,form);host.append(create);
+   form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{
+    const n=Number(count.value),s=subjects.find(x=>x.id===subject.value);if(!s)throw Error('Choisissez une matière dans le catalogue.');if(!Number.isInteger(n)||n<1||n>100)throw Error('Le nombre de séances doit être compris entre 1 et 100.');
+    const made=await db.from('training_programs').insert({subject_id:s.id,title:s.name,domain:domain.value.trim()||'Formation professionnelle',filiere:s.filiere,parcours:parcours.value.trim()||null,study_level:level.value.trim()||null,description:desc.value.trim()||null,is_published:published.checked,session_count:n,evaluation_mode:mode.value}).select().single();if(made.error)throw made.error;
+    const cr=await db.from('training_sessions').insert(Array.from({length:n},(_,i)=>({program_id:made.data.id,order_index:i+1,title:'Séance '+(i+1),is_published:false})));if(cr.error)throw cr.error;
+    create.open=false;host.replaceChildren();await manageProgram(host,made.data);message(host,'Formation créée. Configurez maintenant chaque séance.');
+   }catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
+  }
+  const section=node('section');section.append(node('div',{class:'lms-section-head'},[node('h4',{text:'Formations programmées'}),node('span',{class:'lms-count',text:programList.length+' formation(s)'})]));if(viewMode!=='create')host.append(section);
+  if(!programList.length){if(viewMode!=='create')section.append(note('Aucune formation programmée.'));return;}
+  if(viewMode==='create')return;
+  const wrap=node('div',{class:'lms-table-wrap'}),table=node('table',{class:'lms-admin-table'}),h=node('tr');['Formation / matière','Filière','Séances','Évaluation','Statut',''].forEach(t=>h.append(node('th',{text:t})));const th=node('thead');th.append(h);table.append(th);const tb=node('tbody');
+  programList.forEach(p=>{const tr=node('tr');tr.append(node('td',{},[node('strong',{text:p.title}),node('span',{class:'lms-table-sub',text:p.domain||'Formation générale'})]),node('td',{text:p.filiere||'Toutes les filières'}),node('td',{text:String(p.session_count||0)}),node('td',{text:p.evaluation_mode==='final_only'?'Évaluation finale':'Après chaque séance'}),node('td',{},node('span',{class:'lms-status'+(p.is_published?' good':''),text:p.is_published?'Publié':'Brouillon'})));const a=node('td');a.append(button('Ouvrir',async()=>{await manageProgram(workspace,p);workspace.scrollIntoView({behavior:'smooth',block:'start'});},'secondary'));tr.append(a);tb.append(tr);});
+  table.append(tb);wrap.append(table);section.append(wrap);
  }
  async function examDirectory(host){
   const r=await db.from('final_exams').select('*').order('scheduled_at',{ascending:false});if(r.error)throw r.error;
@@ -161,12 +195,23 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  }
  async function standaloneExamManager(host,viewMode='create'){
   if(viewMode==='list'){await examDirectory(host);return;}
+  const [sr]=await Promise.all([db.from('training_subjects').select('*').order('filiere').order('name')]);if(sr.error)throw sr.error;const subjects=sr.data||[];
+  const tracks=[...new Set(students.map(s=>s.filiere).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   const form=node('form',{class:'lms-grid lms-panel lms-create'}),title=input('text','Intitulé de l’examen'),kind=select([{value:'weekend',label:'Examen de fin de semaine'},{value:'fin_formation',label:'Examen de fin de formation'},{value:'autre',label:'Autre examen'}],'Type d’examen');
-  const filiere=select([{value:'',label:'Toutes les filières'},...([...new Set(students.map(s=>s.filiere).filter(Boolean))].sort().map(x=>({value:x,label:x})))]),parcours=input('text','Parcours (facultatif)'),level=input('text','Niveau (facultatif)'),instructions=area('Consignes et informations'),duration=input('number','Durée en minutes','60'),min=input('number','Note minimale /20','12'),start=input('datetime-local'),end=input('datetime-local'),published=node('input',{type:'checkbox'});
-  title.required=true;kind.required=true;duration.min='1';min.min='0';min.max='20';min.step='.5';
-  form.append(field('Titre de l’examen',title),field('Type d’examen',kind),field('Filière concernée',filiere),field('Parcours',parcours),field('Niveau',level),field('Durée (minutes)',duration),field('Note minimale /20',min),field('Date et heure d’ouverture',start),field('Date et heure de clôture',end),field('Consignes',instructions,true),field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Rendre visible aux étudiants concernés'})]),true));
-  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Créer et configurer les questions'});form.append(node('div',{class:'lms-actions full'},save));host.append(form);
-  form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{if(start.value&&end.value&&new Date(end.value)<=new Date(start.value))throw Error('La clôture doit être postérieure à l’ouverture.');const made=await db.from('final_exams').insert({program_id:null,title:title.value.trim(),exam_type:kind.value,filiere:filiere.value||null,parcours:parcours.value.trim()||null,study_level:level.value.trim()||null,instructions:instructions.value.trim()||null,duration_minutes:Number(duration.value)||null,min_score:Number(min.value),scheduled_at:start.value?new Date(start.value).toISOString():null,ends_at:end.value?new Date(end.value).toISOString():null,is_published:published.checked}).select().single();if(made.error)throw made.error;form.remove();await questionManager(host,made.data,true);message(host,'Examen créé. Ajoutez maintenant ses questions.');}catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
+  const filiere=select([{value:'__all__',label:'Toutes les filières — matières communes'},...tracks.map(x=>({value:x,label:x}))]),subject=select([],'Choisir une matière'),parcours=input('text','Parcours (facultatif)'),level=input('text','Niveau (facultatif)'),instructions=area('Consignes et informations'),duration=input('number','Durée en minutes','60'),min=input('number','Note minimale /20','12'),start=input('datetime-local'),end=input('datetime-local'),paper=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'}),paperMinutes=input('number','Temps imparti pour l’épreuve papier (minutes)','60'),published=node('input',{type:'checkbox'});
+  const refreshSubjects=()=>{const f=filiere.value;const available=subjects.filter(x=>f==='__all__'?!x.filiere:(x.filiere===null||x.filiere===f));subject.replaceChildren(node('option',{value:'',text:available.length?'Choisir une matière':'Aucune matière programmée'}));available.forEach(x=>subject.append(node('option',{value:x.id,text:x.name})));subject.value='';};
+  filiere.value='__all__';refreshSubjects();filiere.addEventListener('change',refreshSubjects);subject.addEventListener('change',()=>{const s=subjects.find(x=>x.id===subject.value);if(s)title.value=s.name;});
+  title.required=true;kind.required=true;duration.min='1';min.min='0';min.max='20';min.step='.5';paperMinutes.min='1';paperMinutes.required=true;
+  form.append(field('Type d’examen',kind),field('Filière concernée',filiere),field('Matière',subject),field('Intitulé de l’examen',title),field('Parcours (facultatif)',parcours),field('Niveau (facultatif)',level),field('Durée globale (minutes)',duration),field('Note minimale /20',min),field('Date et heure d’ouverture',start),field('Date et heure de clôture',end),field('Consignes',instructions,true),field('Insérer une épreuve (PDF ou image)',paper,true),field('Temps accordé après ouverture de l’épreuve (minutes)',paperMinutes),field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Rendre visible aux étudiants concernés'})]),true));
+  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Créer et configurer l’examen'});form.append(node('div',{class:'lms-actions full'},save));host.append(form);
+  form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{
+   if(!subject.value)throw Error('Choisissez d’abord une matière.');if(start.value&&end.value&&new Date(end.value)<=new Date(start.value))throw Error('La clôture doit être postérieure à l’ouverture.');
+   const s=subjects.find(x=>x.id===subject.value);
+   const made=await db.from('final_exams').insert({program_id:null,subject_id:s.id,title:title.value.trim()||s.name,exam_type:kind.value,filiere:s.filiere,parcours:parcours.value.trim()||null,study_level:level.value.trim()||null,instructions:instructions.value.trim()||null,duration_minutes:Number(duration.value)||null,min_score:Number(min.value),scheduled_at:start.value?new Date(start.value).toISOString():null,ends_at:end.value?new Date(end.value).toISOString():null,is_published:published.checked}).select().single();if(made.error)throw made.error;
+   if(paper.files[0]){const path=await uploadAdminPaper(paper.files[0],made.data.id);const upd=await db.from('final_exams').update({paper_path:path,paper_time_limit_minutes:Number(paperMinutes.value)}).eq('id',made.data.id);if(upd.error)throw upd.error;}
+   form.remove();if(!paper.files[0])await questionManager(host,made.data,true);else host.append(note('Épreuve enregistrée. Elle sera accessible aux étudiants après publication.'));
+   message(host,'Examen créé et configuré.');
+  }catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
  }
  async function claimManager(host){
   const r=await db.from('student_claims').select('*').order('created_at',{ascending:false});if(r.error)throw r.error;
