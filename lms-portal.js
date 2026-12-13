@@ -546,6 +546,10 @@ async function showProgram(card,p){
   }
  }else d.append(note(r.data.evaluation_mode==='per_session'?'Le diplôme sera proposé uniquement après validation de toutes les séances. Une séance validée seule ne donne pas accès au diplôme.':'L’examen final sera accessible après consultation de toutes les séances.'));
 }
+async function refreshStudentAfterAttempt(text,bad=false){
+ const root=$('ifpaspLmsStudent');if(!root)return;
+ root.replaceChildren();await renderStudent(root);root.prepend(note(text,bad));
+}
 async function openPaperExam(host,target,kind){
  const id=target.id,session=kind==='session',minutes=Number(target.paper_time_limit_minutes||0),path=target.paper_path;
  if(!session)host.replaceChildren(button('← Retour au parcours',()=>mount(false),'secondary'),node('h4',{text:target.title||'Épreuve à composer'}));
@@ -573,7 +577,7 @@ async function openPaperExam(host,target,kind){
   const form=node('form',{class:'lms-panel lms-grid'}),submission=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'});submission.required=true;
   form.append(field('Déposer votre copie (PDF ou image)',submission,true),note('Formats acceptés : PDF, JPG, PNG ou WEBP. Taille maximale : 20 Mo.'));
   const send=node('button',{type:'submit',class:'lms-btn primary',text:'Soumettre mon épreuve'});form.append(send);host.append(form);
-  let expired=false,timer=null;const tick=async()=>{if(!clock.isConnected)return;const remaining=new Date(a.deadline_at).getTime()-Date.now();if(remaining<=0){clock.textContent='Temps écoulé';if(!expired){expired=true;if(timer)clearInterval(timer);await db.rpc('expire_paper_exam',{p_attempt_id:a.attempt_id});form.replaceChildren(note('Le délai est écoulé. L’épreuve est considérée comme non validée.'));host.append(button('Actualiser mon parcours',()=>mount(false),'primary'));}return;}const total=Math.floor(remaining/1000);clock.textContent='Temps restant : '+String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');};
+  let expired=false,timer=null;const tick=async()=>{if(!clock.isConnected)return;const remaining=new Date(a.deadline_at).getTime()-Date.now();if(remaining<=0){clock.textContent='Temps écoulé';if(!expired){expired=true;if(timer)clearInterval(timer);await db.rpc('expire_paper_exam',{p_attempt_id:a.attempt_id});await refreshStudentAfterAttempt('Délai écoulé : épreuve non validée. Votre cursus a été actualisé.');}return;}const total=Math.floor(remaining/1000);clock.textContent='Temps restant : '+String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');};
   await tick();if(!expired)timer=setInterval(tick,1000);
   form.addEventListener('submit',async e=>{e.preventDefault();if(expired||Date.now()>=new Date(a.deadline_at).getTime()){await tick();return;}send.disabled=true;try{
    const file=submission.files[0];if(!file)throw Error('Choisissez votre copie.');if(file.size>20*1024*1024)throw Error('La copie dépasse 20 Mo.');if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Format non accepté.');
@@ -581,7 +585,7 @@ async function openPaperExam(host,target,kind){
    const dest='paper-submissions/'+user.id+'/'+a.attempt_id+'/'+crypto.randomUUID()+'-'+safe;
    const up=await db.storage.from('ifpasp-student-work').upload(dest,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;
    const sent=await db.rpc('submit_paper_exam',{p_attempt_id:a.attempt_id,p_submission_path:dest});if(sent.error)throw sent.error;
-   clearInterval(timer);form.replaceChildren(note('Votre épreuve a été soumise dans le délai. Votre copie sera corrigée par l’administration.'));host.append(button('Actualiser mon parcours',()=>mount(false),'primary'));
+   clearInterval(timer);await refreshStudentAfterAttempt('Votre épreuve a été soumise dans le délai. Votre copie attend la correction.');
   }catch(err){message(form,err.message,true);}finally{send.disabled=false;}});
  };
  if(existing.data?.length){const a=existing.data[0];if(a.status==='started'){if(Date.now()>=new Date(a.deadline_at).getTime()){await db.rpc('expire_paper_exam',{p_attempt_id:a.id});showClosed({...a,status:'expired'});}else await renderActive({attempt_id:a.id,status:a.status,deadline_at:a.deadline_at});}else showClosed(a);return;}
@@ -621,8 +625,8 @@ async function openSession(host,s,evaluationMode='per_session'){
   const answers={};for(const z of form.querySelectorAll('[data-q]')){if(z.type==='radio'){if(z.checked)answers[z.dataset.q]=z.value;}else if(z.dataset.kind==='file'){answers[z.dataset.q]=await uploadStudentFile(z.files[0],user.id,s.id);}else answers[z.dataset.q]=z.dataset.kind==='boolean'?z.value==='true':z.value;}
   if(Object.keys(answers).length!==qr.data.length)throw Error('Répondez à toutes les questions et joignez les fichiers demandés.');
   const out=await db.rpc('submit_training_assessment',{p_session_id:s.id,p_answers:answers});if(out.error)throw out.error;
-  message(form,out.data.status==='pending_review'?'Évaluation et pièces jointes envoyées. Correction manuelle en attente.':'Résultat : '+out.data.score+'/20 — '+(out.data.passed?'Séance validée, la suivante est débloquée.':'Séance non validée. Vous ne pouvez pas recommencer ; la séance suivante est débloquée.'),!out.data.passed&&out.data.status!=='pending_review');
-  form.append(button('Actualiser mon parcours',()=>mount(false),'secondary'));
+  const resultText=out.data.status==='pending_review'?'Évaluation et pièces jointes envoyées. Correction manuelle en attente.':'Résultat : '+out.data.score+'/20 — '+(out.data.passed?'Séance validée. La séance suivante est maintenant accessible.':'Séance non validée. La séance suivante est maintenant accessible ; cette matière reste non validée.');
+  await refreshStudentAfterAttempt(resultText,!out.data.passed&&out.data.status!=='pending_review');
  }catch(err){message(form,err.message,true);}finally{send.disabled=false;}});
  host.append(form);
 }
@@ -647,8 +651,8 @@ async function openFinal(host,exam){
   const answers={};for(const z of form.querySelectorAll('[data-q]')){if(z.type==='radio'){if(z.checked)answers[z.dataset.q]=z.value;}else if(z.dataset.kind==='file'){answers[z.dataset.q]=await uploadStudentFile(z.files[0],user.id,exam.id);}else answers[z.dataset.q]=z.dataset.kind==='boolean'?z.value==='true':z.value;}
   if(Object.keys(answers).length!==qr.data.length)throw Error('Répondez à toutes les questions et joignez les fichiers demandés.');
   const out=await db.rpc('submit_final_assessment',{p_final_exam_id:exam.id,p_answers:answers});if(out.error)throw out.error;
-  message(form,out.data.status==='pending_review'?'Examen et pièces jointes envoyés. Correction manuelle en attente.':'Résultat : '+out.data.score+'/20 — '+(out.data.passed?'Examen réussi. Vous remplissez les conditions pédagogiques pour le diplôme.':'Examen non validé.'),out.data.status!=='pending_review'&&!out.data.passed);
-  form.append(button('Actualiser mon parcours',()=>mount(false),'secondary'));
+  const resultText=out.data.status==='pending_review'?'Examen et pièces jointes envoyés. Correction manuelle en attente.':'Résultat : '+out.data.score+'/20 — '+(out.data.passed?'Examen réussi. Votre cursus et votre admissibilité au diplôme sont actualisés.':'Examen non validé.');
+  await refreshStudentAfterAttempt(resultText,out.data.status!=='pending_review'&&!out.data.passed);
  }catch(x){message(form,x.message,true);}finally{send.disabled=false;}});
  host.append(form);
 }
