@@ -458,7 +458,7 @@ async function renderStudent(root){
  const student=profile.data;
  const [subjectsResult,programResult]=await Promise.all([
   db.from('training_subjects').select('*').order('filiere').order('name'),
-  db.from('training_programs').select('*').eq('is_published',true).order('title')
+  db.from('training_programs').select('*').eq('is_published',true).order('created_at',{ascending:false})
  ]);
  if(subjectsResult.error)throw subjectsResult.error;if(programResult.error)throw programResult.error;
  const subjects=(subjectsResult.data||[]).filter(s=>!s.filiere||s.filiere===student?.filiere);
