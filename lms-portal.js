@@ -422,7 +422,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
    const links=await db.from('final_exam_subjects').insert(selected.map(subject_id=>({final_exam_id:examId,subject_id,min_score:Number(min.value)})));if(links.error)throw links.error;}
    if(selectedFormats.includes('paper')&&paper.files[0]){const path=await uploadAdminPaper(paper.files[0],examId);const upd=await db.from('final_exams').update({paper_path:path,paper_time_limit_minutes:Number(paperMinutes.value)||60}).eq('id',examId);if(upd.error)throw upd.error;}
    for(let i=0;i<questionRows.length;i++){
-    const row=questionRows[i];if(editing&&questionBlocks.querySelector('.lms-note')&&row.existingId)continue;,opts=['multiple_choice','multiple_select'].includes(row.type)?row.options.value.split('\n').map(x=>x.trim()).filter(Boolean):[];
+    const row=questionRows[i];if(editing&&questionBlocks.querySelector('.lms-note')&&row.existingId)continue;const opts=['multiple_choice','multiple_select'].includes(row.type)?row.options.value.split('\n').map(x=>x.trim()).filter(Boolean):[];
     let correct='manual_review';if(row.type==='multiple_choice')correct=row.answer.value.trim();if(row.type==='multiple_select')correct=row.answer.value.split('\n').map(x=>x.trim()).filter(Boolean);if(row.type==='true_false')correct=row.tf.value==='true';
     const saved=await db.rpc('admin_upsert_final_question',{p_question_id:row.existingId||null,p_final_exam_id:examId,p_prompt:row.prompt.value.trim(),p_question_type:row.type,p_options:opts,p_points:Number(row.points.value)||1,p_correct_answer:correct,p_explanation:null});
     if(saved.error)throw saved.error;
