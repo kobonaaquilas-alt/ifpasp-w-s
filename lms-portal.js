@@ -95,7 +95,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   {id:'programs',icon:'▤',title:'Formation',desc:'Programmer une formation ou consulter les formations programmées.',count:programs.length,cls:'teal'},
   {id:'exams',icon:'▣',title:'Examen',desc:'Programmer un examen indépendant ou consulter les examens programmés.',count:null,cls:'violet'},
   {id:'claims',icon:'✉',title:'Réclamations',desc:'Consulter et traiter les demandes des étudiants.',count:null,cls:'rose'},
-  {id:'reviews',icon:'✓',title:'Copies à corriger',desc:'Évaluations nécessitant une correction manuelle.',count:null,cls:'amber'}
+  {id:'reviews',icon:'✓',title:'Copies à corriger',desc:'Évaluations nécessitant une correction manuelle.',count:null,cls:'amber'},
+  {id:'transcript',icon:'▤',title:'Modèle de relevé provisoire',desc:'Configurer le document PDF remis aux étudiants.',count:null,cls:'teal'}
  ];
  const goHome=()=>{view.hidden=true;dashboard.hidden=false;view.replaceChildren();};
  async function openView(id){
@@ -109,9 +110,10 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   try{
    if(id==='students')await studentDirectory(body);
    if(id==='subjects')await subjectManager(body);
-   if(id==='programs'||id==='exams'){const isExam=id==='exams',plural=isExam?'examens':'formations',workspace=node('div'),actions=node('div',{class:'lms-actions'});actions.append(button(isExam?'＋ Programmer un examen':'＋ Programmer une formation',()=>{workspace.replaceChildren();(isExam?standaloneExamManager:programManager)(workspace,'create');},'primary'));actions.append(button('Voir les '+plural+' programmés',()=>{workspace.replaceChildren();(isExam?examDirectory:programManager)(workspace,'list');},'secondary'));body.append(actions,workspace);}
+   if(id==='programs'||id==='exams'){const isExam=id==='exams',plural=isExam?'examens':'formations',workspace=node('div'),actions=node('div',{class:'lms-actions'});actions.append(button(isExam?'＋ Programmer un examen':'＋ Programmer une formation',()=>{workspace.replaceChildren();(isExam?standaloneExamManager:programManager)(workspace,'create');},'primary'));actions.append(button('Voir les '+plural+' programmés',()=>{workspace.replaceChildren();(isExam?examDirectory:programManager)(workspace,'list');},'secondary'));actions.append(button(isExam?'Examens rendus':'Évaluations de formation',()=>{workspace.replaceChildren();submissionQueue(workspace,isExam?'exam':'training');},'secondary'));body.append(actions,workspace);}
    if(id==='claims')await claimManager(body);
    if(id==='reviews')await reviewQueue(body);
+   if(id==='transcript')await transcriptTemplateManager(body);
   }catch(e){body.append(note(e.message||'Chargement impossible.',true));}
  }
  menu.forEach(m=>{const b=node('button',{type:'button',class:'lms-admin-tile tile-'+m.cls,onclick:()=>openView(m.id)},[
@@ -119,6 +121,43 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   m.count===null?null:node('span',{class:'tile-count',text:String(m.count)}),
   node('strong',{text:m.title}),node('small',{text:m.desc})
  ]);dashboard.append(b);});
+ async function transcriptTemplateManager(host){
+  host.replaceChildren();
+  const id='00000000-0000-4000-8000-000000000001';
+  const current=await db.from('transcript_templates').select('*').eq('id',id).maybeSingle();if(current.error)throw current.error;
+  const form=node('form',{class:'lms-panel lms-grid'}),template=area('Modèle du relevé — texte et variables disponibles');
+  template.value=current.data?.template_html||'INSTITUT DE FORMATION PROFESSIONNELLE EN ARTS ET SCIENCES PLURIDISCIPLINAIRES — IFPASP-W\nRELEVÉ PROVISOIRE DE NOTES\n{{student_name}}\nFilière : {{filiere}}\nAnnée académique : {{academic_year}}\n{{subjects_table}}\nDocument provisoire généré automatiquement par l’IFPASP-W.';
+  form.append(node('p',{class:'lms-intro',text:'Personnalisez l’en-tête et le pied de page du relevé. Les matières, semestres, notes et résultats seront insérés automatiquement.'}),field('Contenu du modèle',template,true),node('p',{class:'lms-small',text:'Variables : {{student_name}}, {{filiere}}, {{academic_year}}, {{subjects_table}}.'}));
+  form.append(button('Enregistrer le modèle',async()=>{const r=await db.from('transcript_templates').upsert({id,template_html:template.value,updated_by:(await db.auth.getUser()).data.user.id,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error)message(form,r.error.message,true);else message(form,'Modèle du relevé enregistré.');},'primary'));
+  host.append(form);
+ }
+ async function submissionQueue(host,kind){
+  host.replaceChildren();
+  const q=await db.from('paper_exam_attempts').select('*').eq('status','pending_review').not(kind==='exam'?'final_exam_id':'session_id','is',null).order('submitted_at',{ascending:true});
+  if(q.error)throw q.error;
+  const attempts=q.data||[];
+  if(!attempts.length){host.append(note(kind==='exam'?'Aucun examen rendu en attente de correction.':'Aucune évaluation de formation rendue en attente de correction.'));return;}
+  const ids=[...new Set(attempts.map(x=>x.student_id))],profiles=await db.from('profiles').select('id,last_name,first_names,email,filiere,parcours').in('id',ids);
+  if(profiles.error)throw profiles.error;const byId=new Map((profiles.data||[]).map(x=>[x.id,x]));
+  const groups=new Map();for(const a of attempts){const p=byId.get(a.student_id)||{},track=p.filiere||'Filière non renseignée';if(!groups.has(track))groups.set(track,[]);groups.get(track).push({...a,profile:p});}
+  for(const [track,items] of [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr'))){
+   const group=node('details',{class:'lms-panel'});group.append(node('summary',{text:track+' · '+items.length+' copie(s) rendue(s)'}));
+   for(const item of items){
+    const parent=kind==='exam'?await db.from('final_exams').select('title').eq('id',item.final_exam_id).maybeSingle():await db.from('training_sessions').select('title,order_index').eq('id',item.session_id).maybeSingle();
+    const who=[item.profile.first_names,item.profile.last_name].filter(Boolean).join(' ')||item.profile.email||item.student_id;
+    const card=node('article',{class:'lms-card'});card.append(node('h4',{text:who}),node('p',{class:'lms-meta',text:(parent.data?.title||'Épreuve')+' · '+(item.profile.parcours||'')+' · Rendu le '+new Date(item.submitted_at).toLocaleString('fr-FR')}));
+    if(item.submission_path){
+     const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(item.submission_path.replace(/^storage:ifpasp-student-work:/,''),3600);
+     if(signed.error)card.append(note('PDF inaccessible : '+signed.error.message,true));
+     else card.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger le PDF rendu ↗'})));
+    }
+    const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';card.append(field('Donner la note à l’étudiant',grade));
+    card.append(button('Enregistrer la note et valider la correction',async()=>{const r=await db.rpc('review_paper_exam_attempt',{p_attempt_id:item.id,p_score:Number(grade.value)});if(r.error)message(card,r.error.message,true);else{message(card,'Note définitive : '+r.data.score+'/20 — '+(r.data.passed?'matière validée':'matière non validée'));await submissionQueue(host,kind);}},'primary'));
+    group.append(card);
+   }
+   host.append(group);
+  }
+ }
  async function studentDirectory(host){
   const r=await db.from('profiles').select('*').eq('role','student').order('filiere').order('last_name');
   if(r.error)throw r.error;const list=r.data||[];
