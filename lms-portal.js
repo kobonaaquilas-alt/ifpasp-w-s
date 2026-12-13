@@ -140,7 +140,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  }
  async function subjectManager(host){
   host.replaceChildren();
-  const tracks=[...new Set(students.map(s=>s.filiere).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];const tracks=[...new Set([...catalog,...students.map(s=>s.filiere).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'fr'));
   const form=node('form',{class:'lms-panel lms-grid'});
   const filiere=select([{value:'__all__',label:'Matières communes à toutes les filières'},...tracks.map(x=>({value:x,label:x}))],'Choisir la filière');
   const count=input('number','Nombre de matières à créer','1');count.min='1';count.max='100';count.step='1';
@@ -198,7 +198,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  async function standaloneExamManager(host,viewMode='create'){
   if(viewMode==='list'){await examDirectory(host);return;}
   const [sr]=await Promise.all([db.from('training_subjects').select('*').order('filiere').order('name')]);if(sr.error)throw sr.error;const subjects=sr.data||[];
-  const tracks=[...new Set(students.map(s=>s.filiere).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];const tracks=[...new Set([...catalog,...students.map(s=>s.filiere).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'fr'));
   const form=node('form',{class:'lms-grid lms-panel lms-create'}),title=input('text','Intitulé de l’examen'),kind=select([{value:'weekend',label:'Examen de fin de semaine'},{value:'fin_formation',label:'Examen de fin de formation'},{value:'autre',label:'Autre examen'}],'Type d’examen');
   const filiere=select([{value:'__all__',label:'Toutes les filières — matières communes'},...tracks.map(x=>({value:x,label:x}))]),subject=select([],'Choisir une matière'),parcours=input('text','Parcours (facultatif)'),level=input('text','Niveau (facultatif)'),instructions=area('Consignes et informations'),duration=input('number','Durée en minutes','60'),min=input('number','Note minimale /20','12'),start=input('datetime-local'),end=input('datetime-local'),paper=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'}),paperMinutes=input('number','Temps imparti pour l’épreuve papier (minutes)','60'),published=node('input',{type:'checkbox'});
   const refreshSubjects=()=>{const f=filiere.value;const available=subjects.filter(x=>f==='__all__'?!x.filiere:x.filiere===f);subject.replaceChildren(node('option',{value:'',text:available.length?'Choisir une matière':'Aucune matière programmée'}));available.forEach(x=>subject.append(node('option',{value:x.id,text:x.name})));subject.value='';};
@@ -471,7 +471,7 @@ async function renderStudent(root){
   if(p){
    const progress=await db.rpc('get_training_program_progress',{p_program_id:p.id});
    if(!progress.error&&progress.data){
-    const d=progress.data,sessions=(d.sessions||[]).filter(x=>x.is_published);
+    const d=progress.data,sessions=(d.sessions||[]);
     if(d.evaluation_mode==='final_only'){
      const exam=await db.from('final_exams').select('id').eq('program_id',p.id).maybeSingle();
      if(exam.data){const [a,b]=await Promise.all([db.from('final_exam_attempts').select('id').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1),db.from('paper_exam_attempts').select('id').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1)]);composed=!!(a.data?.length||b.data?.length);}
