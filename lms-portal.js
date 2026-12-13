@@ -574,7 +574,7 @@ async function manageProgram(host,p){
  }
 }
 
-async async function questionManager(host,parent,final){
+async function questionManager(host,parent,final){
  const table=final?'final_exam_questions':'training_questions',fk=final?'final_exam_id':'session_id';const r=await db.from(table).select('*').eq(fk,parent.id).order('order_index');if(r.error){message(host,r.error.message,true);return;}
  const panel=node('section',{class:'lms-card'});panel.append(node('h4',{text:final?'Questions de l’examen final':'Évaluation de la séance '+parent.order_index}));
  const form=node('form',{class:'lms-grid'}),qid=input('hidden'),order=input('number','1',String((r.data||[]).length+1)),type=select([{value:'multiple_choice',label:'QCM — une réponse'},{value:'multiple_select',label:'QCM — plusieurs réponses'},{value:'true_false',label:'Vrai / Faux — automatique'},{value:'short_answer',label:'Réponse rédigée — correction manuelle'},{value:'file_upload',label:'Copie PDF — correction manuelle'}]),prompt=area('Énoncé de la question'),opts=area('Une proposition par ligne'),answer=area('Réponse exacte (une par ligne pour les réponses multiples)'),points=input('number','1','1'),explain=area('Explication facultative');prompt.required=true;points.min='.1';points.step='.1';
