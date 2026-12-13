@@ -417,6 +417,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
    const examKind=kind.value,selected=examKind==='semester_end'?[...subjectChecks.querySelectorAll('input:checked')].map(x=>x.value):[singleSubject.value].filter(Boolean);
    if(!title.value.trim())throw Error('Saisissez le titre de l’examen.');
    if(!selected.length)throw Error(examKind==='semester_end'?'Sélectionnez au moins une matière pour cet examen de semestre.':'Choisissez la matière concernée.');
+   if(examKind==='semester_end'&&selected.some(id=>{const row=subjectScheduleInputs.get(id);return !row?.scheduled.value||Number(row.duration.value)<1;}))throw Error('Renseignez une date, une heure et une durée pour chaque matière du semestre.');
+   if(examKind==='semester_end'&&questionRows.some(row=>!row.subject?.value||!selected.includes(row.subject.value)))throw Error('Associez chaque question à une matière sélectionnée dans cet examen de semestre.');
    const selectedFormats=Object.keys(formatInputs).filter(x=>formatInputs[x].checked);
    if(!selectedFormats.length)throw Error('Choisissez au moins une modalité d’épreuve.');
    for(const t of ['multiple_choice','multiple_select','true_false','short_answer'])if(selectedFormats.includes(t)&&!questionRows.some(q=>q.type===t))throw Error('Ajoutez au moins une question pour la modalité '+t+'.');
@@ -439,7 +441,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
     let correct='manual_review';if(row.type==='multiple_choice')correct=row.answer.value.trim();if(row.type==='multiple_select')correct=row.answer.value.split('\n').map(x=>x.trim()).filter(Boolean);if(row.type==='true_false')correct=row.tf.value==='true';
     const saved=await db.rpc('admin_upsert_final_question',{p_question_id:row.existingId||null,p_final_exam_id:examId,p_prompt:row.prompt.value.trim(),p_question_type:row.type,p_options:opts,p_points:Number(row.points.value)||1,p_correct_answer:correct,p_explanation:null});
     if(saved.error)throw saved.error;
-    const updated=await db.from('final_exam_questions').update({order_index:i+1,subject_id:row.subject?.value||null}).eq('id',saved.data);if(updated.error)throw updated.error;
+    const updated=await db.from('final_exam_questions').update({order_index:i+1,subject_id:examKind==='subject_end'?selected[0]:(row.subject?.value||null)}).eq('id',saved.data);if(updated.error)throw updated.error;
    }
    message(form,editing?'Examen et modalités mis à jour.':'Examen, matières, modalités, questions et programmation enregistrés.');
    const back=button('Voir les examens programmés',async()=>{await examDirectory(host);jumpTo(host);},'secondary');form.append(back);
