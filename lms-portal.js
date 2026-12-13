@@ -467,24 +467,24 @@ async function renderStudent(root){
  const records=[];
  for(const subject of subjects){
   const p=programs.find(x=>x.subject_id===subject.id);
-  let composed=false,validated=false,detail='Formation non encore programmée';
+  let composed=false,validated=false,pending=false,detail='Formation non encore programmée';
   if(p){
    const progress=await db.rpc('get_training_program_progress',{p_program_id:p.id});
    if(!progress.error&&progress.data){
     const d=progress.data,sessions=(d.sessions||[]);
     if(d.evaluation_mode==='final_only'){
      const exam=await db.from('final_exams').select('id').eq('program_id',p.id).maybeSingle();
-     if(exam.data){const [a,b]=await Promise.all([db.from('final_exam_attempts').select('id').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1),db.from('paper_exam_attempts').select('id').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1)]);composed=!!(a.data?.length||b.data?.length);}
-    }else composed=sessions.length>0&&sessions.every(x=>Number(x.attempt_count)>0);
+     if(exam.data){const [a,b]=await Promise.all([db.from('final_exam_attempts').select('id,status').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1),db.from('paper_exam_attempts').select('id,status').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1)]);const attempts=[...(a.data||[]),...(b.data||[])];composed=attempts.some(x=>x.status!=='started');pending=attempts.some(x=>x.status==='pending_review');}
+    }else{composed=sessions.length>0&&sessions.every(x=>Number(x.attempt_count)>0&&x.last_status!=='started');pending=sessions.some(x=>x.last_status==='pending_review');}
     validated=!!d.diploma_eligible;
-    detail=validated?'Matière validée':composed?'Composée — non validée': 'À composer';
+    detail=validated?'Matière validée':pending?'Composée — correction en attente':composed?'Composée — non validée':sessions.some(x=>x.last_status==='started')?'Épreuve en cours':'À composer';
    }
   }
-  records.push({subject,program:p,composed,validated,detail});
+  records.push({subject,program:p,composed,validated,pending,detail});
  }
- const composedCount=records.filter(x=>x.composed).length,validatedCount=records.filter(x=>x.validated).length,remaining=Math.max(0,records.length-composedCount),notValidated=composedCount-validatedCount;
+ const composedCount=records.filter(x=>x.composed).length,validatedCount=records.filter(x=>x.validated).length,pendingCount=records.filter(x=>x.pending).length,remaining=Math.max(0,records.length-composedCount),notValidated=Math.max(0,composedCount-validatedCount-pendingCount);
  const stats=node('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0'});
- [[records.length,'Matières programmées'],[composedCount,'Matières composées'],[remaining,'Matières restantes'],[validatedCount,'Matières validées'],[notValidated,'Non validées']].forEach(([n,label])=>stats.append(node('div',{class:'lms-card',style:'margin:0;text-align:center'},[node('strong',{text:String(n),style:'display:block;font-size:25px;color:#173a5c'}),node('span',{class:'lms-small',text:label})])));
+ [[records.length,'Matières programmées'],[composedCount,'Matières composées'],[remaining,'Matières restantes'],[validatedCount,'Matières validées'],[notValidated,'Non validées'],[pendingCount,'En correction']].forEach(([n,label])=>stats.append(node('div',{class:'lms-card',style:'margin:0;text-align:center'},[node('strong',{text:String(n),style:'display:block;font-size:25px;color:#173a5c'}),node('span',{class:'lms-small',text:label})])));
  panel.append(stats);
  for(const r of records){const row=node('div',{class:'lms-card'},[node('strong',{text:r.subject.name}),node('p',{class:'lms-meta',text:r.detail+(r.program?' · '+r.program.title:'')})]);row.append(node('span',{class:'lms-status'+(r.validated?' good':''),text:r.validated?'Validée':r.composed?'Composée — non validée':r.program?'À composer':'En attente de programmation'}));panel.append(row);}
  if(!records.length)panel.append(note('Aucune matière n’a encore été programmée pour votre filière.'));
