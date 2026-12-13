@@ -484,9 +484,9 @@ async function renderStudent(root){
   const subjectExam=await db.from('final_exams').select('id').is('program_id',null).eq('subject_id',subject.id).eq('is_published',true).maybeSingle();
   if(subjectExam.error)throw subjectExam.error;
   if(subjectExam.data){
-   const [a,b]=await Promise.all([db.from('final_exam_attempts').select('status,passed').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id).limit(1),db.from('paper_exam_attempts').select('status').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id).limit(1)]);
+   const [a,b]=await Promise.all([db.from('final_exam_attempts').select('status,passed').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id).limit(1),db.from('paper_exam_attempts').select('status,deadline_at').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id).limit(1)]);
    if(a.error)throw a.error;if(b.error)throw b.error;
-   const attempts=[...(a.data||[]),...(b.data||[])],examComposed=attempts.some(x=>x.status!=='started'),examPending=attempts.some(x=>x.status==='pending_review'),examInProgress=attempts.some(x=>x.status==='started'),examPassed=attempts.some(x=>x.passed===true||x.status==='passed');
+   const attempts=[...(a.data||[]),...(b.data||[]).map(x=>({...x,status:x.status==='started'&&new Date(x.deadline_at).getTime()<=Date.now()?'expired':x.status}))],examComposed=attempts.some(x=>x.status!=='started'),examPending=attempts.some(x=>x.status==='pending_review'),examInProgress=attempts.some(x=>x.status==='started'),examPassed=attempts.some(x=>x.passed===true||x.status==='passed');
    composed=composed||examComposed;pending=pending||examPending;inProgress=inProgress||examInProgress;validated=validated||examPassed;
    if(validated)detail='Matière validée';else if(pending)detail='Composée — correction en attente';else if(composed)detail='Composée — non validée';else if(inProgress)detail='Épreuve en cours';else if(!p)detail='À composer';
   }else if(!p)detail='Matière programmée — en attente de formation ou d’examen';
