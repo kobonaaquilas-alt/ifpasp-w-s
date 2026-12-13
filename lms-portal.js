@@ -824,6 +824,8 @@ async function refreshStudentAfterAttempt(text,bad=false){
 }
 async function openPaperExam(host,target,kind){
  const id=target.id,session=kind==='session',minutes=Number(target.paper_time_limit_minutes||0),path=target.paper_path;
+ const qr=kind==='final'&&(target.assessment_formats||[]).some(x=>x!=='paper')?await db.from('final_exam_questions').select('id,prompt,question_type,options,points,subject_id').eq('final_exam_id',id).order('order_index'):{data:[]};if(qr.error)throw qr.error;
+ const subjectNames=kind==='final'&&qr.data.length?new Map(((await db.from('training_subjects').select('id,name').in('id',[...new Set(qr.data.map(x=>x.subject_id).filter(Boolean))])).data||[]).map(x=>[x.id,x.name])):new Map();
  if(!session)host.replaceChildren(button('← Retour au parcours',()=>mount(false),'secondary'),node('h4',{text:target.title||'Épreuve à composer'}));jumpTo(host);
  const userResult=await db.auth.getUser(),user=userResult.data?.user;if(userResult.error||!user)throw Error('Session étudiant introuvable.');
  if(!path||minutes<1){host.append(note('Épreuve non configurée correctement par l’administration.',true));return;}
@@ -847,6 +849,14 @@ async function openPaperExam(host,target,kind){
   host.append(node('p',{},node('a',{href:url,target:'_blank',rel:'noopener noreferrer',download:'epreuve',text:'Télécharger / enregistrer mon épreuve ↗'})));
   const clock=node('h3',{class:'lms-note',text:'Temps restant : --:--'});clock.style.cssText='font-size:24px;text-align:center;padding:16px;background:#fff6e5;border-radius:10px;color:#8a5b11';host.append(clock);
   const form=node('form',{class:'lms-panel lms-grid'}),submission=node('input',{type:'file',accept:'application/pdf,.pdf'});submission.required=true;
+  for(const [i,q] of (qr.data||[]).entries()){
+   const block=node('div',{class:'lms-question'});block.append(node('strong',{text:(i+1)+'. '+(subjectNames.get(q.subject_id)?subjectNames.get(q.subject_id)+' — ':'')+q.prompt+' ('+q.points+' pt(s))'}));
+   if(q.question_type==='multiple_choice')(q.options||[]).forEach(o=>{const z=node('input',{type:'radio',name:q.id,value:o,required:true,'data-q':q.id});block.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
+   else if(q.question_type==='multiple_select')(q.options||[]).forEach(o=>{const z=node('input',{type:'checkbox',value:o,'data-q':q.id,'data-kind':'multi'});block.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
+   else if(q.question_type==='true_false'){const z=select([{value:'true',label:'Vrai'},{value:'false',label:'Faux'}]);z.required=true;z.dataset.q=q.id;z.dataset.kind='boolean';block.append(z);}
+   else{const z=area('Votre réponse');z.required=true;z.dataset.q=q.id;block.append(z);}
+   form.append(block);
+  }
   form.append(field('Déposer votre copie au format PDF',submission,true),note('Format obligatoire : PDF uniquement. Taille maximale : 20 Mo.'));
   const send=node('button',{type:'submit',class:'lms-btn primary',text:'Soumettre mon épreuve'});form.append(send);host.append(form);
   let expired=false,timer=null;const tick=async()=>{if(!clock.isConnected)return;const remaining=new Date(a.deadline_at).getTime()-Date.now();if(remaining<=0){clock.textContent='Temps écoulé';if(!expired){expired=true;if(timer)clearInterval(timer);await db.rpc('expire_paper_exam',{p_attempt_id:a.attempt_id});await refreshStudentAfterAttempt('Délai écoulé : épreuve non validée. Votre cursus a été actualisé.');}return;}const total=Math.floor(remaining/1000);clock.textContent='Temps restant : '+String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');};
@@ -856,7 +866,7 @@ async function openPaperExam(host,target,kind){
    const safe=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'copie';
    const dest='paper-submissions/'+user.id+'/'+a.attempt_id+'/'+crypto.randomUUID()+'-'+safe;
    const up=await db.storage.from('ifpasp-student-work').upload(dest,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;
-   const answers={};if(kind==='final'){for(const z of form.querySelectorAll('[data-q]')){if(z.type==='radio'){if(z.checked)answers[z.dataset.q]=z.value;}else if(z.dataset.kind==='multi'){if(!Array.isArray(answers[z.dataset.q]))answers[z.dataset.q]=[];if(z.checked)answers[z.dataset.q].push(z.value);}else answers[z.dataset.q]=z.dataset.kind==='boolean'?z.value==='true':z.value;}if(qr.data.some(q=>q.question_type==='multiple_select'&&!(answers[q.id]||[]).length))throw Error('Sélectionnez au moins une réponse pour chaque question à choix multiples.');}
+   const answers={};if(kind==='final'){for(const z of form.querySelectorAll('[data-q]')){if(z.type==='radio'){if(z.checked)answers[z.dataset.q]=z.value;}else if(z.dataset.kind==='multi'){if(!Array.isArray(answers[z.dataset.q]))answers[z.dataset.q]=[];if(z.checked)answers[z.dataset.q].push(z.value);}else answers[z.dataset.q]=z.dataset.kind==='boolean'?z.value==='true':z.value;}if(qr.data.some(q=>q.question_type==='multiple_select'&&!(answers[q.id]||[]).length)||Object.keys(answers).length!==qr.data.length)throw Error('Répondez à toutes les questions et sélectionnez au moins une réponse pour chaque QCM multiple.');}
    const sent=kind==='final'?await db.rpc('submit_paper_exam_with_answers',{p_attempt_id:a.attempt_id,p_submission_path:dest,p_answers:answers}):await db.rpc('submit_paper_exam',{p_attempt_id:a.attempt_id,p_submission_path:dest});if(sent.error)throw sent.error;
    clearInterval(timer);await refreshStudentAfterAttempt('Votre épreuve a été soumise dans le délai. Votre copie attend la correction.');
   }catch(err){message(form,err.message,true);}finally{send.disabled=false;}});
@@ -914,6 +924,7 @@ async function openFinal(host,exam){
  const qr=await db.from('final_exam_questions').select('id,prompt,question_type,options,points,subject_id').eq('final_exam_id',exam.id).order('order_index');if(qr.error){host.append(note(qr.error.message,true));return;}if(!qr.data?.length){host.append(note('Examen non prêt.',true));return;}
  const form=node('form');qr.data.forEach((q,i)=>{const b=node('div',{class:'lms-question'});b.append(node('strong',{text:(i+1)+'. '+q.prompt+' ('+q.points+' pt(s))'}));
   if(q.question_type==='multiple_choice')(q.options||[]).forEach(o=>{const z=node('input',{type:'radio',name:q.id,value:o,required:true,'data-q':q.id});b.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
+  else if(q.question_type==='multiple_select')(q.options||[]).forEach(o=>{const z=node('input',{type:'checkbox',value:o,'data-q':q.id,'data-kind':'multi'});b.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
   else if(q.question_type==='true_false'){const z=select([{value:'true',label:'Vrai'},{value:'false',label:'Faux'}]);z.required=true;z.dataset.q=q.id;z.dataset.kind='boolean';b.append(z);}
   else if(q.question_type==='file_upload'){const z=node('input',{type:'file',accept:'.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.txt',required:true});z.dataset.q=q.id;z.dataset.kind='file';b.append(z,node('p',{class:'lms-small',text:'Joignez votre travail au format PDF uniquement (15 Mo maximum).'}));}
   else{const z=area('Votre réponse');z.required=true;z.dataset.q=q.id;b.append(z);}
@@ -923,7 +934,7 @@ async function openFinal(host,exam){
  form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;try{
   const {data:{user},error:userError}=await db.auth.getUser();if(userError||!user)throw Error('Session étudiant introuvable.');
   const answers={};for(const z of form.querySelectorAll('[data-q]')){if(z.type==='radio'){if(z.checked)answers[z.dataset.q]=z.value;}else if(z.dataset.kind==='multi'){if(!Array.isArray(answers[z.dataset.q]))answers[z.dataset.q]=[];if(z.checked)answers[z.dataset.q].push(z.value);}else if(z.dataset.kind==='file'){answers[z.dataset.q]=await uploadStudentFile(z.files[0],user.id,exam.id);}else answers[z.dataset.q]=z.dataset.kind==='boolean'?z.value==='true':z.value;}
-  if(Object.keys(answers).length!==qr.data.length)throw Error('Répondez à toutes les questions et joignez les fichiers demandés.');
+  if(Object.keys(answers).length!==qr.data.length||qr.data.some(q=>q.question_type==='multiple_select'&&!(answers[q.id]||[]).length))throw Error('Répondez à toutes les questions et joignez les fichiers demandés.');
   const out=await db.rpc('submit_final_assessment',{p_final_exam_id:exam.id,p_answers:answers});if(out.error)throw out.error;
   const resultText=out.data.status==='pending_review'?'Examen et pièces jointes envoyés. Correction manuelle en attente.':'Résultat : '+out.data.score+'/20 — '+(out.data.passed?'Examen réussi. Votre cursus et votre admissibilité au diplôme sont actualisés.':'Examen non validé.');
   await refreshStudentAfterAttempt(resultText,out.data.status!=='pending_review'&&!out.data.passed);
