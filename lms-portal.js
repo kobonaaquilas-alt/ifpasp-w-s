@@ -483,7 +483,43 @@ async function loadPdfLibrary(){
  if(!window.jspdf?.jsPDF)throw Error('Impossible de préparer le document PDF.');
  return window.jspdf.jsPDF;
 }
+async function downloadTranscript(records,student,semesterCount){
+ const {data:{user},error}=await db.auth.getUser();if(error||!user)throw Error('Session étudiant introuvable.');
+ const pr=await db.from('profiles').select('last_name,first_names,academic_year,filiere').eq('id',user.id).maybeSingle();if(pr.error)throw pr.error;
+ const name=[pr.data?.first_names,pr.data?.last_name].filter(Boolean).join(' ').trim()||user.email||'Étudiant';
+ const templateResult=await db.from('transcript_templates').select('template_html').limit(1).maybeSingle();if(templateResult.error)throw templateResult.error;
+ const template=templateResult.data?.template_html||'INSTITUT DE FORMATION PROFESSIONNELLE EN ARTS ET SCIENCES PLURIDISCIPLINAIRES — IFPASP-W\nRELEVÉ PROVISOIRE DE NOTES\n{{student_name}}\nFilière : {{filiere}}\nAnnée académique : {{academic_year}}\n{{subjects_table}}\nDocument provisoire généré automatiquement par l’IFPASP-W.';
+ const lines=template.replaceAll('{{student_name}}',name).replaceAll('{{filiere}}',pr.data?.filiere||'—').replaceAll('{{academic_year}}',pr.data?.academic_year||'—').split('\n');
+ const pdf= new (await loadPdfLibrary())({orientation:'portrait',unit:'mm',format:'a4'}),w=210;
+ let y=18;
+ pdf.setFont('times','bold');pdf.setFontSize(13);pdf.setTextColor(20,55,87);
+ for(const line of lines){if(line.includes('{{subjects_table}}'))break;const clean=line.replace(/<[^>]*>/g,'').trim();if(!clean)continue;const wrapped=pdf.splitTextToSize(clean,180);pdf.text(wrapped,w/2,y,{align:'center'});y+=wrapped.length*6+2;}
+ y+=4;pdf.setFont('helvetica','bold');pdf.setFontSize(9);pdf.setTextColor(20,55,87);
+ pdf.text('SEMESTRE',15,y);pdf.text('MATIÈRE',43,y);pdf.text('NOTE /20',145,y,{align:'center'});pdf.text('RÉSULTAT',180,y,{align:'center'});
+ y+=3;pdf.setDrawColor(150,165,180);pdf.line(14,y,196,y);y+=6;
+ for(let sem=1;sem<=semesterCount;sem++){
+  const rows=records.filter(r=>r.semester===sem);if(!rows.length)continue;
+  if(y>270){pdf.addPage();y=18;}
+  pdf.setFont('helvetica','bold');pdf.setFontSize(9);pdf.text('Semestre '+sem,15,y);y+=6;
+  for(const r of rows){
+   const nameLines=pdf.splitTextToSize(r.subject.name,94),height=Math.max(6,nameLines.length*4.5);
+   if(y+height>278){pdf.addPage();y=18;}
+   pdf.setFont('helvetica','normal');pdf.setFontSize(8.5);pdf.text('S'+sem,15,y);pdf.text(nameLines,43,y);
+   pdf.text(r.score===null||r.score===undefined?'—':Number(r.score).toFixed(2),145,y,{align:'center'});
+   pdf.setTextColor(r.validated?20:150,r.validated?110:55,r.validated?65:55);pdf.text(r.validated?'VALIDÉE':r.pending?'EN CORRECTION':'NON VALIDÉE',180,y,{align:'center'});pdf.setTextColor(35,45,55);
+   y+=height+2;pdf.setDrawColor(225,230,235);pdf.line(14,y-1,196,y-1);
+  }
+ }
+ const footerIndex=lines.findIndex(x=>x.includes('{{subjects_table}}'));
+ const footer=footerIndex>=0?lines.slice(footerIndex+1).filter(Boolean):[];
+ if(y>270){pdf.addPage();y=18;}else y+=8;
+ pdf.setFont('helvetica','italic');pdf.setFontSize(8);pdf.setTextColor(90,100,110);
+ for(const line of footer){const clean=line.replace(/<[^>]*>/g,'').trim();const wrapped=pdf.splitTextToSize(clean,180);pdf.text(wrapped,15,y);y+=wrapped.length*4+2;}
+ pdf.setFontSize(7);pdf.text('Relevé provisoire · Généré le '+new Date().toLocaleDateString('fr-FR'),15,287);
+ pdf.save('Releve-provisoire-IFPASP-W-'+name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf');
+}
 async function downloadDiploma(program,score){
+ const eligibility=await db.rpc('get_student_diploma_status');if(eligibility.error)throw eligibility.error;if(!eligibility.data?.eligible)throw Error('Le diplôme est accessible uniquement après validation de toutes les matières de votre filière.');
  const {data:{user},error}=await db.auth.getUser();if(error||!user)throw Error('Session étudiant introuvable.');
  const pr=await db.from('profiles').select('last_name,first_names').eq('id',user.id).maybeSingle();if(pr.error)throw pr.error;
  const name=[pr.data?.first_names,pr.data?.last_name].filter(Boolean).join(' ').trim()||user.user_metadata?.first_names||user.user_metadata?.last_name||user.email;
@@ -511,8 +547,8 @@ async function downloadDiploma(program,score){
 async function uploadStudentFile(file,userId,folder){
  if(!file)throw Error('Joignez le fichier demandé.');
  if(file.size>15*1024*1024)throw Error('Le fichier dépasse la limite de 15 Mo.');
- const allowed=['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','image/jpeg','image/png','image/webp','application/zip','text/plain'];
- if(!allowed.includes(file.type))throw Error('Format non accepté. Utilisez PDF, Word, Excel, PowerPoint, image, ZIP ou TXT.');
+ const allowed=['application/pdf'];
+ if(!allowed.includes(file.type))throw Error('La copie doit obligatoirement être fournie au format PDF.');
  const safe=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-100)||'travail';
  const path=userId+'/'+folder+'/'+crypto.randomUUID()+'-'+safe;
  const {error}=await db.storage.from('ifpasp-student-work').upload(path,file,{contentType:file.type,upsert:false});
@@ -532,7 +568,7 @@ async function uploadAdminPaper(file,ownerId){
 }
 async function renderStudent(root){
  const me=await db.auth.getUser(),user=me.data?.user;
- const profile=user?await db.from('profiles').select('filiere,parcours,study_level,enrollment_status').eq('id',user.id).maybeSingle():{data:null};
+ const profile=user?await db.from('profiles').select('filiere,parcours,study_level,enrollment_status,academic_year,last_name,first_names').eq('id',user.id).maybeSingle():{data:null};
  const student=profile.data;
  const [subjectsResult,programResult]=await Promise.all([
   db.from('training_subjects').select('*').order('filiere').order('name'),
@@ -633,14 +669,7 @@ async function showProgram(card,p){
   if(s.passed)row.append(node('p',{class:'lms-small',text:'Séance validée. Vous pouvez poursuivre.'}));
   d.append(row);
  }
- if(r.data.diploma_eligible){
-  const diploma=node('div',{class:'lms-card'});
-  const messageText=r.data.evaluation_mode==='per_session'?'Toutes les séances sont validées. Votre diplôme est disponible au format PDF.':'L’examen final est réussi. Votre diplôme est disponible au format PDF.';
-  diploma.append(node('h3',{text:'Formation validée'}),node('p',{class:'lms-note',text:messageText}));
-  if(r.data.evaluation_mode==='final_only')diploma.append(node('p',{class:'lms-meta',text:'Note à l’examen final : '+r.data.final_exam_score+'/20'}));
-  diploma.append(button('Télécharger mon diplôme PDF',async()=>{try{await downloadDiploma(p,r.data.final_exam_score);}catch(e){message(diploma,e.message,true);}},'primary'));
-  d.append(diploma);
- }else if(r.data.final_exam_available){
+ if(r.data.final_exam_available){
   const ex=await db.from('final_exams').select('*').eq('program_id',p.id).maybeSingle();if(ex.error){d.append(note(ex.error.message,true));return;}
   if(ex.data){
    const c=node('div',{class:'lms-card'},[node('h3',{text:'Examen final : '+ex.data.title}),node('p',{class:'lms-meta',text:'Note minimale : '+ex.data.min_score+'/20'})]);
@@ -679,13 +708,13 @@ async function openPaperExam(host,target,kind){
   else if(path.toLowerCase().endsWith('.pdf'))host.append(node('iframe',{src:url,title:'Épreuve PDF à consulter',style:'display:block;width:100%;height:70vh;min-height:420px;margin:14px 0;border:1px solid #dce5ee;border-radius:10px;background:#fff'}));
   host.append(node('p',{},node('a',{href:url,target:'_blank',rel:'noopener noreferrer',download:'epreuve',text:'Télécharger / enregistrer mon épreuve ↗'})));
   const clock=node('h3',{class:'lms-note',text:'Temps restant : --:--'});clock.style.cssText='font-size:24px;text-align:center;padding:16px;background:#fff6e5;border-radius:10px;color:#8a5b11';host.append(clock);
-  const form=node('form',{class:'lms-panel lms-grid'}),submission=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'});submission.required=true;
-  form.append(field('Déposer votre copie (PDF ou image)',submission,true),note('Formats acceptés : PDF, JPG, PNG ou WEBP. Taille maximale : 20 Mo.'));
+  const form=node('form',{class:'lms-panel lms-grid'}),submission=node('input',{type:'file',accept:'application/pdf,.pdf'});submission.required=true;
+  form.append(field('Déposer votre copie au format PDF',submission,true),note('Format obligatoire : PDF uniquement. Taille maximale : 20 Mo.'));
   const send=node('button',{type:'submit',class:'lms-btn primary',text:'Soumettre mon épreuve'});form.append(send);host.append(form);
   let expired=false,timer=null;const tick=async()=>{if(!clock.isConnected)return;const remaining=new Date(a.deadline_at).getTime()-Date.now();if(remaining<=0){clock.textContent='Temps écoulé';if(!expired){expired=true;if(timer)clearInterval(timer);await db.rpc('expire_paper_exam',{p_attempt_id:a.attempt_id});await refreshStudentAfterAttempt('Délai écoulé : épreuve non validée. Votre cursus a été actualisé.');}return;}const total=Math.floor(remaining/1000);clock.textContent='Temps restant : '+String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');};
   await tick();if(!expired)timer=setInterval(tick,1000);
   form.addEventListener('submit',async e=>{e.preventDefault();if(expired||Date.now()>=new Date(a.deadline_at).getTime()){await tick();return;}send.disabled=true;try{
-   const file=submission.files[0];if(!file)throw Error('Choisissez votre copie.');if(file.size>20*1024*1024)throw Error('La copie dépasse 20 Mo.');if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Format non accepté.');
+   const file=submission.files[0];if(!file)throw Error('Choisissez votre copie.');if(file.size>20*1024*1024)throw Error('La copie dépasse 20 Mo.');if(file.type!=='application/pdf'||!file.name.toLowerCase().endsWith('.pdf'))throw Error('La copie doit obligatoirement être un fichier PDF.');
    const safe=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'copie';
    const dest='paper-submissions/'+user.id+'/'+a.attempt_id+'/'+crypto.randomUUID()+'-'+safe;
    const up=await db.storage.from('ifpasp-student-work').upload(dest,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;
