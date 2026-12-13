@@ -447,7 +447,7 @@ async function uploadAdminPaper(file,ownerId){
  const allowed=['application/pdf','image/jpeg','image/png','image/webp'];
  if(!allowed.includes(file.type))throw Error('L’épreuve doit être un fichier PDF ou une image JPG, PNG ou WEBP.');
  if(file.size>20*1024*1024)throw Error('L’épreuve ne doit pas dépasser 20 Mo.');
- const safe=file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'epreuve';
+ const safe=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'epreuve';
  const path='exam-papers/'+ownerId+'/'+crypto.randomUUID()+'-'+safe;
  const {error}=await db.storage.from('ifpasp-student-work').upload(path,file,{contentType:file.type,upsert:false});
  if(error)throw error;return path;
@@ -526,17 +526,17 @@ async function openPaperExam(host,target,kind){
   const warn=node('p',{class:'lms-note',text:'Votre temps de composition est de '+minutes+' minute(s). Le compte à rebours a commencé dès que vous avez choisi « Voir mon épreuve ». Vous devez déposer votre copie avant la fin du délai.'});host.append(warn);
   const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(path,3600);if(signed.error)throw signed.error;
   const url=signed.data.signedUrl;
-  if(/\\.(png|jpe?g|webp)(\\?|$)/i.test(path))host.append(node('img',{src:url,alt:'Épreuve à composer',style:'display:block;width:100%;max-height:650px;object-fit:contain;margin:14px 0;border:1px solid #dce5ee;border-radius:10px'}));
+  if(['.png','.jpg','.jpeg','.webp'].some(ext=>path.toLowerCase().endsWith(ext)))host.append(node('img',{src:url,alt:'Épreuve à composer',style:'display:block;width:100%;max-height:650px;object-fit:contain;margin:14px 0;border:1px solid #dce5ee;border-radius:10px'}));
   host.append(node('p',{},node('a',{href:url,target:'_blank',rel:'noopener noreferrer',download:'epreuve',text:'Télécharger / enregistrer mon épreuve ↗'})));
   const clock=node('h3',{class:'lms-note',text:'Temps restant : --:--'});clock.style.cssText='font-size:24px;text-align:center;padding:16px;background:#fff6e5;border-radius:10px;color:#8a5b11';host.append(clock);
   const form=node('form',{class:'lms-panel lms-grid'}),submission=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'});submission.required=true;
   form.append(field('Déposer votre copie (PDF ou image)',submission,true),note('Formats acceptés : PDF, JPG, PNG ou WEBP. Taille maximale : 20 Mo.'));
   const send=node('button',{type:'submit',class:'lms-btn primary',text:'Soumettre mon épreuve'});form.append(send);host.append(form);
   let expired=false,timer=null;const tick=async()=>{if(!clock.isConnected)return;const remaining=new Date(a.deadline_at).getTime()-Date.now();if(remaining<=0){clock.textContent='Temps écoulé';if(!expired){expired=true;if(timer)clearInterval(timer);await db.rpc('expire_paper_exam',{p_attempt_id:a.attempt_id});form.replaceChildren(note('Le délai est écoulé. L’épreuve est considérée comme non validée.'));host.append(button('Actualiser mon parcours',()=>mount(false),'primary'));}return;}const total=Math.floor(remaining/1000);clock.textContent='Temps restant : '+String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');};
-  await tick();timer=setInterval(tick,1000);
+  await tick();if(!expired)timer=setInterval(tick,1000);
   form.addEventListener('submit',async e=>{e.preventDefault();if(expired||Date.now()>=new Date(a.deadline_at).getTime()){await tick();return;}send.disabled=true;try{
    const file=submission.files[0];if(!file)throw Error('Choisissez votre copie.');if(file.size>20*1024*1024)throw Error('La copie dépasse 20 Mo.');if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Format non accepté.');
-   const safe=file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'copie';
+   const safe=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'copie';
    const dest='paper-submissions/'+user.id+'/'+a.attempt_id+'/'+crypto.randomUUID()+'-'+safe;
    const up=await db.storage.from('ifpasp-student-work').upload(dest,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;
    const sent=await db.rpc('submit_paper_exam',{p_attempt_id:a.attempt_id,p_submission_path:dest});if(sent.error)throw sent.error;
