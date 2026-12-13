@@ -135,8 +135,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   host.replaceChildren();
   const isExam=kind==='exam';
   const [paperResult,manualResult]=await Promise.all([
-   db.from('paper_exam_attempts').select('*').eq('status','pending_review').not(isExam?'final_exam_id':'session_id','is',null).order('submitted_at',{ascending:true}),
-   db.from(isExam?'final_exam_attempts':'training_attempts').select('*').eq('status','pending_review').order('submitted_at',{ascending:true})
+   db.from('paper_exam_attempts').select('*').in('status',['pending_review','passed','failed']).not(isExam?'final_exam_id':'session_id','is',null).order('submitted_at',{ascending:true}),
+   db.from(isExam?'final_exam_attempts':'training_attempts').select('*').in('status',['pending_review','passed','failed']).order('submitted_at',{ascending:true})
   ]);
   if(paperResult.error||manualResult.error)throw (paperResult.error||manualResult.error);
   const all=[...(paperResult.data||[]).map(x=>({...x,kind:'paper'})),...(manualResult.data||[]).map(x=>({...x,kind:'manual'}))];
@@ -156,8 +156,10 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
       if(signed.error)card.append(note('PDF inaccessible : '+signed.error.message,true));
       else card.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger le PDF rendu ↗'})));
      }
-     const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';card.append(field('Donner la note à l’étudiant',grade));
-     card.append(button('Enregistrer la note et valider la correction',async()=>{const r=await db.rpc('review_paper_exam_attempt',{p_attempt_id:item.id,p_score:Number(grade.value)});if(r.error)message(card,r.error.message,true);else{message(card,'Note définitive : '+r.data.score+'/20 — '+(r.data.passed?'matière validée':'matière non validée'));await submissionQueue(host,kind);}},'primary'));
+     if(item.status==='pending_review'){
+      const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';card.append(field('Donner la note à l’étudiant',grade));
+      card.append(button('Enregistrer la note et valider la correction',async()=>{const r=await db.rpc('review_paper_exam_attempt',{p_attempt_id:item.id,p_score:Number(grade.value)});if(r.error)message(card,r.error.message,true);else{message(card,'Note définitive : '+r.data.score+'/20 — '+(r.data.passed?'matière validée':'matière non validée'));await submissionQueue(host,kind);}},'primary'));
+     }else card.append(note('Copie corrigée · Note définitive : '+item.score+'/20 · '+(item.status==='passed'?'Matière validée':'Matière non validée')));
     }else{
      const table=isExam?'final_exam_questions':'training_questions',fk=isExam?'final_exam_id':'session_id',qs=await db.from(table).select('id,prompt,question_type,points').eq(fk,isExam?item.final_exam_id:item.session_id).in('question_type',['short_answer','file_upload']);
      if(qs.error)throw qs.error;const max=qs.data.reduce((n,q)=>n+Number(q.points),0);
@@ -166,8 +168,10 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
       if(val.startsWith('storage:')){const bits=val.split(':');const signed=await db.storage.from(bits[1]).createSignedUrl(bits.slice(2).join(':'),3600);if(signed.error)card.append(note('PDF inaccessible : '+signed.error.message,true));else card.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger le PDF rendu ↗'})));}
       else card.append(node('p',{class:'lms-meta',text:'Réponse : '+val}));
      }
-     const grade=input('number','Points manuels / '+max,'0');grade.min='0';grade.max=String(max);grade.step='.1';card.append(field('Note manuelle / '+max,grade));
-     card.append(button('Valider la correction',async()=>{const fn=isExam?'review_final_exam_attempt':'review_training_attempt';const r=await db.rpc(fn,{p_attempt_id:item.id,p_manual_points:Number(grade.value)});if(r.error)message(card,r.error.message,true);else{message(card,'Note finale : '+r.data.score+'/20 — '+(r.data.passed?'validé':'non validé'));await submissionQueue(host,kind);}},'primary'));
+     if(item.status==='pending_review'){
+      const grade=input('number','Points manuels / '+max,'0');grade.min='0';grade.max=String(max);grade.step='.1';card.append(field('Note manuelle / '+max,grade));
+      card.append(button('Valider la correction',async()=>{const fn=isExam?'review_final_exam_attempt':'review_training_attempt';const r=await db.rpc(fn,{p_attempt_id:item.id,p_manual_points:Number(grade.value)});if(r.error)message(card,r.error.message,true);else{message(card,'Note finale : '+r.data.score+'/20 — '+(r.data.passed?'validé':'non validé'));await submissionQueue(host,kind);}},'primary'));
+     }else card.append(note('Copie corrigée · Note définitive : '+item.score+'/20 · '+(item.passed?'Matière validée':'Matière non validée')));
     }
     group.append(card);
    }
