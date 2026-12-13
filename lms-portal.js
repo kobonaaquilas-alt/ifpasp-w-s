@@ -280,7 +280,7 @@ async function manageProgram(host,p){
   const videoUrl=input('url','Ou lien vidéo externe (facultatif)',s.video_url||'');
   const min=input('number','Note minimale /20',String(s.min_score??12));
   const paper=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'});
-  const paperMinutes=input('number','Temps imparti après ouverture (minutes)',String(s.paper_time_limit_minutes||60));paperMinutes.min='1';
+  const paperMinutes=input('number','Temps imparti après ouverture (minutes)',String(s.paper_time_limit_minutes||60));paperMinutes.min='1';paperMinutes.required=true;
   const pub=node('input',{type:'checkbox'});pub.checked=!!s.is_published;
   hours.min='0.01';hours.step='0.01';min.min='0';min.max='20';min.step='.5';title.required=true;
   const fileHint=(text)=>node('p',{class:'lms-small',text});
@@ -347,7 +347,7 @@ async function manageProgram(host,p){
   const er=await db.from('final_exams').select('*').eq('program_id',p.id).maybeSingle();if(er.error)throw er.error;
   const exam=er.data,examPanel=node('details',{class:'lms-panel'});
   examPanel.append(node('summary',{text:'Examen final de synthèse'+(exam?' — '+exam.title:' — à programmer')}));
-  const ef=node('form',{class:'lms-grid'}),et=input('text','Titre de l’examen',exam?.title||''),ei=area('Consignes',exam?.instructions||''),em=input('number','Note minimale /20',String(exam?.min_score??12)),epaper=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'}),etime=input('number','Temps imparti après ouverture (minutes)',String(exam?.paper_time_limit_minutes||60));etime.min='1';
+  const ef=node('form',{class:'lms-grid'}),et=input('text','Titre de l’examen',exam?.title||''),ei=area('Consignes',exam?.instructions||''),em=input('number','Note minimale /20',String(exam?.min_score??12)),epaper=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'}),etime=input('number','Temps imparti après ouverture (minutes)',String(exam?.paper_time_limit_minutes||60));etime.min='1';etime.required=true;
   const ep=node('input',{type:'checkbox'});ep.checked=!!exam?.is_published;
   ef.append(field('Titre',et),field('Note minimale /20',em),field('Consignes',ei,true),field('Insérer une épreuve (PDF ou image)',epaper,true),field('Temps accordé après « Voir mon épreuve » (minutes)',etime),field('Publication',node('span',{class:'lms-check'},[ep,node('span',{text:'Visible par les étudiants après les séances'})]),true));
   const es=node('button',{type:'submit',class:'lms-btn primary',text:exam?'Mettre à jour':'Créer l’examen'});ef.append(es);
