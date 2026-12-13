@@ -366,10 +366,12 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   subjectChecks.replaceChildren();
   available.forEach(x=>{const c=node('input',{type:'checkbox',value:x.id});c.dataset.subjectChoice='1';c.addEventListener('change',refreshSubjectSchedule);subjectChecks.append(node('label',{class:'lms-option'},[c,node('span',{text:'Semestre '+(x.semester_number||1)+' — '+x.name})]));});
   refreshSubjectMode();refreshSubjectSchedule();
+  const availableIds=new Set(available.map(x=>x.id));for(const row of questionRows){const prior=row.subject.value;row.subject.replaceChildren();available.forEach(x=>row.subject.append(node('option',{value:x.id,text:x.name})));if(availableIds.has(prior))row.subject.value=prior;}
  };
  const refreshSubjectMode=()=>{
   const semester=kind.value==='semester_end';
   subjectPicker.replaceChildren(semester?field('Matières comprises dans cet examen de semestre',subjectChecks,true):field('Matière concernée',singleSubject,true));
+  for(const row of questionRows){if(semester&&!row.subjectField.isConnected)row.card.insertBefore(row.subjectField,row.card.firstChild);else if(!semester&&row.subjectField.isConnected)row.subjectField.remove();}
   subjectSchedulePanel.replaceChildren();if(semester)refreshSubjectSchedule();
  };
  kind.value='subject_end';filiere.value='__all__';refreshSubjects();
@@ -379,11 +381,11 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   points.min='.1';points.step='.1';prompt.required=true;
   const available=subjects.filter(x=>filiere.value==='__all__'?!x.filiere:x.filiere===filiere.value);
   available.forEach(x=>subject.append(node('option',{value:x.id,text:x.name})));
-  if(kind.value==='semester_end')card.append(field('Matière de cette question',subject));
+  const subjectField=field('Matière de cette question',subject);if(kind.value==='semester_end')card.append(subjectField);
   if(type==='multiple_choice'||type==='multiple_select')card.append(field('Propositions (une par ligne)',options,true),field(type==='multiple_select'?'Bonnes réponses (une par ligne)':'Bonne réponse exacte',answer,true));
   else if(type==='true_false')card.append(field('Bonne réponse',tf));
   card.append(field('Énoncé',prompt,true),field('Points',points),button('Retirer cette question',()=>{card.remove();const idx=questionRows.findIndex(x=>x.card===card);if(idx>=0)questionRows.splice(idx,1);},'danger'));
-  questionRows.push({type,card,prompt,points,options,answer,tf,subject});
+  questionRows.push({type,card,prompt,points,options,answer,tf,subject,subjectField});
   questionBlocks.append(card);jumpTo(card);
  };
  const questionAdders=node('div',{class:'lms-actions'});
