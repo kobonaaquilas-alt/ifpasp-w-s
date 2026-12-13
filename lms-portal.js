@@ -142,8 +142,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   ]);
   if(paperResult.error||manualResult.error)throw (paperResult.error||manualResult.error);
   const all=[...(paperResult.data||[]).map(x=>({...x,kind:'paper'})),...(manualResult.data||[]).map(x=>({...x,kind:'manual'}))];
-  if(!all.length){host.append(note(isExam?'Aucun examen rendu pour le moment.':'Aucune évaluation de formation rendue pour le moment.'));return;}
-  const ids=[...new Set(all.map(x=>x.student_id))],profiles=await db.from('profiles').select('id,last_name,first_names,email,filiere,parcours').in('id',ids);
+  const ids=[...new Set(all.map(x=>x.student_id))],profiles=ids.length?await db.from('profiles').select('id,last_name,first_names,email,filiere,parcours').in('id',ids):await db.from('profiles').select('id,last_name,first_names,email,filiere,parcours').eq('role','student');
   if(profiles.error)throw profiles.error;
   const byId=new Map((profiles.data||[]).map(x=>[x.id,x]));
   const groups=new Map();
