@@ -588,7 +588,7 @@ async function openPaperExam(host,target,kind){
    clearInterval(timer);await refreshStudentAfterAttempt('Votre épreuve a été soumise dans le délai. Votre copie attend la correction.');
   }catch(err){message(form,err.message,true);}finally{send.disabled=false;}});
  };
- if(existing.data?.length){const a=existing.data[0];if(a.status==='started'){if(Date.now()>=new Date(a.deadline_at).getTime()){await db.rpc('expire_paper_exam',{p_attempt_id:a.id});showClosed({...a,status:'expired'});}else await renderActive({attempt_id:a.id,status:a.status,deadline_at:a.deadline_at});}else showClosed(a);return;}
+ if(existing.data?.length){const a=existing.data[0];if(a.status==='started'){if(Date.now()>=new Date(a.deadline_at).getTime()){await db.rpc('expire_paper_exam',{p_attempt_id:a.id});await refreshStudentAfterAttempt('Délai écoulé : épreuve non validée. Votre cursus a été actualisé.');}else await renderActive({attempt_id:a.id,status:a.status,deadline_at:a.deadline_at});}else showClosed(a);return;}
  host.append(node('p',{class:'lms-note',text:'Attention : dès que vous appuyez sur « Voir mon épreuve », le compte à rebours de '+minutes+' minute(s) démarre immédiatement. Vous pourrez télécharger l’épreuve, puis déposer votre copie avant l’expiration.'}));
  host.append(button('Voir mon épreuve',()=>start().catch(e=>message(host,e.message,true)),'primary'));
 }
