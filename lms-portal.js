@@ -419,7 +419,6 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
    if(!title.value.trim())throw Error('Saisissez le titre de l’examen.');
    if(!selected.length)throw Error(examKind==='semester_end'?'Sélectionnez au moins une matière pour cet examen de semestre.':'Choisissez la matière concernée.');
    if(examKind==='semester_end'&&selected.some(id=>{const row=subjectScheduleInputs.get(id);return !row?.scheduled.value||Number(row.duration.value)<1;}))throw Error('Renseignez une date, une heure et une durée pour chaque matière du semestre.');
-   if(examKind==='semester_end'&&questionRows.some(row=>!row.subject?.value||!selected.includes(row.subject.value)))throw Error('Associez chaque question à une matière sélectionnée dans cet examen de semestre.');
    const selectedFormats=Object.keys(formatInputs).filter(x=>formatInputs[x].checked),activeRows=questionRows.filter(row=>formatInputs[row.type]?.checked);
    if(!selectedFormats.length)throw Error('Choisissez au moins une modalité d’épreuve.');
    for(const t of ['multiple_choice','multiple_select','true_false','short_answer'])if(selectedFormats.includes(t)&&!activeRows.some(q=>q.type===t))throw Error('Ajoutez au moins une question pour la modalité '+t+'.');
