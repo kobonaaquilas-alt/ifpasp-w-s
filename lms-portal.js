@@ -143,9 +143,9 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   if(!all.length){host.append(note(isExam?'Aucun examen rendu en attente de correction.':'Aucune évaluation de formation rendue en attente de correction.'));return;}
   const ids=[...new Set(all.map(x=>x.student_id))],profiles=await db.from('profiles').select('id,last_name,first_names,email,filiere,parcours').in('id',ids);
   if(profiles.error)throw profiles.error;const byId=new Map((profiles.data||[]).map(x=>[x.id,x]));
-  const groups=new Map();for(const a of all){const p=byId.get(a.student_id)||{},track=p.filiere||'Filière non renseignée';if(!groups.has(track))groups.set(track,[]);groups.get(track).push({...a,profile:p});}
+  const groups=new Map();const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];[...catalog,...students.map(s=>s.filiere).filter(Boolean)].forEach(t=>{if(!groups.has(t))groups.set(t,[]);});for(const a of all){const p=byId.get(a.student_id)||{},track=p.filiere||'Filière non renseignée';if(!groups.has(track))groups.set(track,[]);groups.get(track).push({...a,profile:p});}
   for(const [track,items] of [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr'))){
-   const group=node('details',{class:'lms-panel'});group.append(node('summary',{text:track+' · '+items.length+' copie(s) rendue(s)'}));
+   const group=node('details',{class:'lms-panel'});group.append(node('summary',{text:track+' · '+items.length+' copie(s) rendue(s)'}));if(!items.length){group.append(note('Aucune copie rendue pour cette filière.'));host.append(group);continue;}
    for(const item of items){
     const parent=isExam?(item.kind==='paper'?await db.from('final_exams').select('title').eq('id',item.final_exam_id).maybeSingle():await db.from('final_exams').select('title').eq('id',item.final_exam_id).maybeSingle()):await db.from('training_sessions').select('title,order_index').eq('id',item.session_id).maybeSingle();
     const who=[item.profile.first_names,item.profile.last_name].filter(Boolean).join(' ')||item.profile.email||item.student_id;
@@ -591,7 +591,7 @@ async function renderStudent(root){
   db.from('training_programs').select('*').eq('is_published',true).order('created_at',{ascending:false})
  ]);
  if(subjectsResult.error)throw subjectsResult.error;if(programResult.error)throw programResult.error;
- const subjects=(subjectsResult.data||[]).filter(s=>!s.filiere||s.filiere===student?.filiere);
+ const subjects=(subjectsResult.data||[]).filter(s=>s.is_active!==false&&(!s.filiere||s.filiere===student?.filiere));
  const programs=(programResult.data||[]).filter(p=>student?.enrollment_status==='validated'&&(!p.filiere||p.filiere===student.filiere)&&(!p.parcours||p.parcours===student.parcours)&&(!p.study_level||p.study_level===student.study_level));
  const panel=node('section',{class:'lms-panel'});panel.append(node('h3',{text:'Cursus scolaire'}),node('p',{class:'lms-intro',text:'Suivez les matières programmées, celles déjà composées et les validations obtenues.'}));
  const curriculumResult=await db.from('filiere_curricula').select('semester_count').eq('filiere',student?.filiere||'').maybeSingle();
