@@ -91,8 +91,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  const view=node('section',{class:'lms-admin-view'});view.hidden=true;root.append(dashboard,view);
  const menu=[
   {id:'students',icon:'♙',title:'Informations des étudiants',desc:'Dossiers classés par filière et parcours.',count:students.length,cls:'blue'},
-  {id:'programs',icon:'▤',title:'Programmer une formation',desc:'Créer les formations, séances et évaluations.',count:programs.length,cls:'teal'},
-  {id:'exams',icon:'▣',title:'Examens programmés',desc:'Horaires, sujets, questions et publication.',count:null,cls:'violet'},
+  {id:'programs',icon:'▤',title:'Formation',desc:'Programmer une formation ou consulter les formations programmées.',count:programs.length,cls:'teal'},
+  {id:'exams',icon:'▣',title:'Examen',desc:'Programmer un examen indépendant ou consulter les examens programmés.',count:null,cls:'violet'},
   {id:'claims',icon:'✉',title:'Réclamations',desc:'Consulter et traiter les demandes des étudiants.',count:null,cls:'rose'},
   {id:'reviews',icon:'✓',title:'Copies à corriger',desc:'Évaluations nécessitant une correction manuelle.',count:null,cls:'amber'}
  ];
@@ -107,8 +107,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   ]),body);
   try{
    if(id==='students')await studentDirectory(body);
-   if(id==='programs')await programManager(body);
-   if(id==='exams')await examDirectory(body);
+   if(id==='programs'||id==='exams'){const isExam=id==='exams',plural=isExam?'examens':'formations',workspace=node('div'),actions=node('div',{class:'lms-actions'});actions.append(button(isExam?'＋ Programmer un examen':'＋ Programmer une formation',()=>{workspace.replaceChildren();(isExam?standaloneExamManager:programManager)(workspace,'create');},'primary'));actions.append(button('Voir les '+plural+' programmés',()=>{workspace.replaceChildren();(isExam?examDirectory:programManager)(workspace,'list');},'secondary'));body.append(actions,workspace);}
    if(id==='claims')await claimManager(body);
    if(id==='reviews')await reviewQueue(body);
   }catch(e){body.append(note(e.message||'Chargement impossible.',true));}
@@ -137,7 +136,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   });
   host.append(directory,detail);
  }
- async function programManager(host){
+ async function programManager(host,viewMode='all'){
   const create=node('details',{class:'lms-panel lms-create'}),summary=node('summary',{text:'＋ Nouvelle formation'}),form=node('form',{class:'lms-grid'});
   const fs=await db.from('profiles').select('filiere').not('filiere','is',null);if(fs.error)throw fs.error;
   const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];
@@ -145,11 +144,11 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   const title=input('text','Nom de la formation'),domain=input('text','Domaine de formation'),filiere=select([{value:'__all__',label:'Toutes les filières / tous les départements'},...tracks.map(x=>({value:x,label:x}))],'Choisir une filière'),parcours=input('text','Parcours facultatif'),level=input('text','Niveau facultatif'),desc=area('Présentation et objectifs'),count=input('number','Nombre total de séances','5'),mode=select([{value:'per_session',label:'Évaluation après chaque séance'},{value:'final_only',label:'Évaluation finale après toutes les séances'}]),published=node('input',{type:'checkbox'});
   title.required=true;domain.required=true;count.required=true;count.min='1';count.max='100';count.step='1';mode.required=true;mode.value='per_session';filiere.value='__all__';
   form.append(field('Nom de la formation',title),field('Domaine',domain),field('Filière concernée',filiere),field('Parcours',parcours),field('Niveau',level),field('Nombre de séances',count),field('Mode d’évaluation',mode),field('Description',desc,true),field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Visible par les étudiants après préparation'})]),true));
-  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Créer et configurer les séances'});form.append(node('div',{class:'lms-actions full'},save));create.append(summary,form);host.append(create);
+  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Créer et configurer les séances'});form.append(node('div',{class:'lms-actions full'},save));create.append(summary,form);if(viewMode!=='list')host.append(create);
   form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{const n=Number(count.value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Le nombre de séances doit être compris entre 1 et 100.');const made=await db.from('training_programs').insert({title:title.value.trim(),domain:domain.value.trim(),filiere:filiere.value==='__all__'?null:filiere.value||null,parcours:parcours.value.trim()||null,study_level:level.value.trim()||null,description:desc.value.trim()||null,is_published:published.checked,session_count:n,evaluation_mode:mode.value}).select().single();if(made.error)throw made.error;const rows=Array.from({length:n},(_,i)=>({program_id:made.data.id,order_index:i+1,title:'Séance '+(i+1),is_published:false}));const cr=await db.from('training_sessions').insert(rows);if(cr.error)throw cr.error;create.open=false;workspace.replaceChildren();await manageProgram(workspace,made.data);message(host,'Formation créée. Configurez maintenant chaque séance.');}catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
-  const section=node('section');section.append(node('div',{class:'lms-section-head'},[node('h4',{text:'Formations existantes'}),node('span',{class:'lms-count',text:programs.length+' formation(s)'})]));host.append(section);
+  const section=node('section');section.append(node('div',{class:'lms-section-head'},[node('h4',{text:'Formations programmées'}),node('span',{class:'lms-count',text:programs.length+' formation(s)'})]));if(viewMode!=='create')host.append(section);
   const workspace=node('div',{id:'lmsProgramWorkspace'});host.append(workspace);
-  if(!programs.length){section.append(note('Aucune formation créée.'));return;}
+  if(!programs.length){if(viewMode!=='create')section.append(note('Aucune formation programmée.'));return;}if(viewMode==='create')return;
   const wrap=node('div',{class:'lms-table-wrap'}),table=node('table',{class:'lms-admin-table'}),h=node('tr');['Formation','Filière','Séances','Évaluation','Statut',''].forEach(t=>h.append(node('th',{text:t})));const th=node('thead');th.append(h);table.append(th);const tb=node('tbody');
   programs.forEach(p=>{const tr=node('tr');tr.append(node('td',{},[node('strong',{text:p.title}),node('span',{class:'lms-table-sub',text:p.domain||'Formation générale'})]),node('td',{text:p.filiere||'Toutes les filières'}),node('td',{text:String(p.session_count||0)}),node('td',{text:p.evaluation_mode==='final_only'?'Évaluation finale':'Après chaque séance'}),node('td',{},node('span',{class:'lms-status'+(p.is_published?' good':''),text:p.is_published?'Publié':'Brouillon'})));const a=node('td');a.append(button('Ouvrir',async()=>{await manageProgram(workspace,p);workspace.scrollIntoView({behavior:'smooth',block:'start'});},'secondary'));tr.append(a);tb.append(tr);});table.append(tb);wrap.append(table);section.append(wrap);
  }
