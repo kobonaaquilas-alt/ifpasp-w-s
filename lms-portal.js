@@ -643,8 +643,8 @@ async function renderStudent(root){
  [[records.length,'Matières programmées'],[composedCount,'Matières composées'],[remaining,'Matières restantes'],[validatedCount,'Matières validées'],[notValidated,'Non validées'],[pendingCount,'En correction']].forEach(([n,label])=>stats.append(node('div',{class:'lms-card',style:'margin:0;text-align:center'},[node('strong',{text:String(n),style:'display:block;font-size:25px;color:#173a5c'}),node('span',{class:'lms-small',text:label})])));
  panel.append(stats);
  for(let sem=1;sem<=semesterCount;sem++){
-  const semRecords=records.filter(x=>x.semester===sem);if(!semRecords.length)continue;
-  const section=node('section',{class:'lms-card'});const semDone=semRecords.filter(x=>x.composed).length,semPassed=semRecords.filter(x=>x.validated).length;section.append(node('h4',{text:'Semestre '+sem+' · '+semRecords.length+' matière(s) · '+semDone+' composée(s) · '+Math.max(0,semRecords.length-semDone)+' restante(s) · '+semPassed+' validée(s)'}));
+  const semRecords=records.filter(x=>x.semester===sem);
+  const section=node('section',{class:'lms-card'});const semDone=semRecords.filter(x=>x.composed).length,semPassed=semRecords.filter(x=>x.validated).length;section.append(node('h4',{text:'Semestre '+sem+' · '+semRecords.length+' matière(s) · '+semDone+' composée(s) · '+Math.max(0,semRecords.length-semDone)+' restante(s) · '+semPassed+' validée(s)'}));if(!semRecords.length)section.append(note('Aucune matière programmée pour ce semestre.'));
   for(const r of semRecords){
    const row=node('div',{class:'lms-student-row'},[node('div',{},[node('strong',{text:r.subject.name}),node('p',{class:'lms-meta',text:r.score===null?'Note : —': 'Note : '+r.score+'/20'})]),node('span',{class:'lms-status'+(r.validated?' good':' bad'),text:r.validated?'✓ Validée':'Non validée'})]);
    section.append(row);
