@@ -314,7 +314,7 @@ async function openSession(host,s,evaluationMode='per_session'){
 }
 async function openFinal(host,exam){
  const now=Date.now(),opens=exam.scheduled_at?new Date(exam.scheduled_at).getTime():0,closes=exam.ends_at?new Date(exam.ends_at).getTime():Infinity;if(now<opens||now>=closes){mount(false);return;}
- host.replaceChildren(button('← Retour au programme',()=>mount(false),'secondary'),node('h3',{text:exam.title}),node('p',{class:'lms-content',text:exam.instructions||'Examen de synthèse'}));
+ host.replaceChildren(button(exam.program_id?'← Retour au programme':'← Retour aux examens',()=>mount(false),'secondary'),node('h3',{text:exam.title}),node('p',{class:'lms-content',text:exam.instructions||'Examen de synthèse'}));
  const qr=await db.from('final_exam_questions').select('id,prompt,question_type,options,points').eq('final_exam_id',exam.id).order('order_index');if(qr.error){host.append(note(qr.error.message,true));return;}if(!qr.data?.length){host.append(note('Examen non prêt.',true));return;}
  const form=node('form');qr.data.forEach((q,i)=>{const b=node('div',{class:'lms-question'});b.append(node('strong',{text:(i+1)+'. '+q.prompt+' ('+q.points+' pt(s))'}));
   if(q.question_type==='multiple_choice')(q.options||[]).forEach(o=>{const z=node('input',{type:'radio',name:q.id,value:o,required:true,'data-q':q.id});b.append(node('label',{class:'lms-option'},[z,node('span',{text:o})]));});
@@ -323,7 +323,7 @@ async function openFinal(host,exam){
   else{const z=area('Votre réponse');z.required=true;z.dataset.q=q.id;b.append(z);}
   form.append(b);
  });
- const send=node('button',{type:'submit',class:'lms-btn primary',text:'Soumettre l’examen final'});form.append(send);
+ const send=node('button',{type:'submit',class:'lms-btn primary',text:'Soumettre l’examen'});form.append(send);
  form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;try{
   const {data:{user},error:userError}=await db.auth.getUser();if(userError||!user)throw Error('Session étudiant introuvable.');
   const answers={};for(const z of form.querySelectorAll('[data-q]')){if(z.type==='radio'){if(z.checked)answers[z.dataset.q]=z.value;}else if(z.dataset.kind==='file'){answers[z.dataset.q]=await uploadStudentFile(z.files[0],user.id,exam.id);}else answers[z.dataset.q]=z.dataset.kind==='boolean'?z.value==='true':z.value;}
