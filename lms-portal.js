@@ -507,12 +507,12 @@ async function showProgram(card,p){
  d.append(node('p',{class:'lms-meta',text:'Progression : '+passed+' / '+total+' séance(s) validée(s)'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+(total?passed/total*100:0)+'%'})));
  for(const s of ss){
   const row=node('div',{class:'lms-card'+(!s.is_unlocked?' lms-lock':'')});
-  const state=s.passed?'Validée · '+(s.best_score??'')+'/20':s.attempt_count>0?(s.last_status==='pending_review'?'Correction en attente':'Non validée'):s.is_unlocked?'À suivre':'Verrouillée';
+  const state=s.passed?'Validée · '+(s.best_score??'')+'/20':s.attempt_count>0?(s.last_status==='pending_review'?'Correction en attente':s.last_status==='started'?'Épreuve en cours':'Non validée'):s.is_unlocked?'À suivre':'Verrouillée';
   row.append(node('h4',{text:'Séance '+s.order_index+' — '+s.title}),node('span',{class:'lms-status'+(s.passed?' good':''),text:state}));
-  if(s.is_unlocked&&(!s.passed||r.data.evaluation_mode==='final_only'))row.append(button(s.attempt_count>0?'Voir mon résultat':'Consulter la séance',()=>openSession(row,s,r.data.evaluation_mode)));
+  if(s.is_unlocked&&(!s.passed||r.data.evaluation_mode==='final_only'))row.append(button(s.last_status==='started'?'Reprendre mon épreuve':s.attempt_count>0?'Voir mon résultat':'Consulter la séance',()=>openSession(row,s,r.data.evaluation_mode)));
   if(!s.is_unlocked)row.append(node('p',{class:'lms-small',text:'Composez d’abord la séance précédente pour débloquer celle-ci.'}));
   if(!s.passed&&s.attempt_count>0){
-   const detail=s.last_status==='pending_review'?'Votre copie est en attente de correction. La séance suivante est débloquée.':s.last_status==='expired'?'Le délai est dépassé. La séance suivante est débloquée, mais la matière reste non validée.':'Dernier résultat : '+(s.last_score??'—')+'/20. La séance suivante est débloquée, mais cette matière reste non validée.';
+   const detail=s.last_status==='pending_review'?'Votre copie est en attente de correction. La séance suivante est débloquée.':s.last_status==='started'?'Votre épreuve est en cours. Reprenez-la avant la fin du compte à rebours.':s.last_status==='expired'?'Le délai est dépassé. La séance suivante est débloquée, mais la matière reste non validée.':'Dernier résultat : '+(s.last_score??'—')+'/20. La séance suivante est débloquée, mais cette matière reste non validée.';
    row.append(node('p',{class:'lms-small',text:detail}));
   }
   if(s.passed)row.append(node('p',{class:'lms-small',text:'Séance validée. Vous pouvez poursuivre.'}));
