@@ -480,6 +480,17 @@ async function renderStudent(root){
     validated=!!d.diploma_eligible;
     detail=validated?'Matière validée':pending?'Composée — correction en attente':composed?'Composée — non validée':inProgress?'Épreuve en cours':'À composer';
    }
+  }else{
+   const subjectExam=await db.from('final_exams').select('id,title').is('program_id',null).eq('subject_id',subject.id).eq('is_published',true).maybeSingle();
+   if(subjectExam.error)throw subjectExam.error;
+   if(subjectExam.data){
+    const [a,b]=await Promise.all([db.from('final_exam_attempts').select('status,passed').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id).limit(1),db.from('paper_exam_attempts').select('status').eq('final_exam_id',subjectExam.data.id).eq('student_id',user.id).limit(1)]);
+    if(a.error)throw a.error;if(b.error)throw b.error;
+    const attempts=[...(a.data||[]),...(b.data||[])];
+    composed=attempts.some(x=>x.status!=='started');pending=attempts.some(x=>x.status==='pending_review');inProgress=attempts.some(x=>x.status==='started');
+    validated=attempts.some(x=>x.passed===true||x.status==='passed');
+    detail=validated?'Matière validée':pending?'Composée — correction en attente':composed?'Composée — non validée':inProgress?'Épreuve en cours':'À composer';
+   }else detail='Matière programmée — en attente de formation ou d’examen';
   }
   records.push({subject,program:p,composed,validated,pending,detail});
  }
@@ -487,7 +498,7 @@ async function renderStudent(root){
  const stats=node('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0'});
  [[records.length,'Matières programmées'],[composedCount,'Matières composées'],[remaining,'Matières restantes'],[validatedCount,'Matières validées'],[notValidated,'Non validées'],[pendingCount,'En correction']].forEach(([n,label])=>stats.append(node('div',{class:'lms-card',style:'margin:0;text-align:center'},[node('strong',{text:String(n),style:'display:block;font-size:25px;color:#173a5c'}),node('span',{class:'lms-small',text:label})])));
  panel.append(stats);
- for(const r of records){const row=node('div',{class:'lms-card'},[node('strong',{text:r.subject.name}),node('p',{class:'lms-meta',text:r.detail+(r.program?' · '+r.program.title:'')})]);row.append(node('span',{class:'lms-status'+(r.validated?' good':''),text:r.validated?'Validée':r.composed?'Composée — non validée':r.program?'À composer':'En attente de programmation'}));panel.append(row);}
+ for(const r of records){const row=node('div',{class:'lms-card'},[node('strong',{text:r.subject.name}),node('p',{class:'lms-meta',text:r.detail+(r.program?' · '+r.program.title:'')})]);row.append(node('span',{class:'lms-status'+(r.validated?' good':''),text:r.validated?'Validée':r.composed?'Composée — non validée':r.program?'À composer':r.composed?'Composée — non validée':r.pending?'En correction':r.detail.includes('À composer')?'À composer':'En attente de programmation'}));panel.append(row);}
  if(!records.length)panel.append(note('Aucune matière n’a encore été programmée pour votre filière.'));
  root.append(panel);
  if(!programs.length)root.append(note('Aucune formation en ligne publiée pour votre profil.'));
