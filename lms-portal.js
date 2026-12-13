@@ -219,7 +219,9 @@ async function manageProgram(host,p){
   editor.replaceChildren(node('h4',{text:'Configuration — Séance '+s.order_index}));
   const form=node('form',{class:'lms-grid'});
   const title=input('text','Titre de la séance',s.title||'');
-  const hours=input('number','Nombre d’heures',s.duration_hours??'');
+  const hours=input('number','Durée',s.duration_hours??'');
+  const durationUnit=select([{value:'hours',label:'Heures'},{value:'minutes',label:'Minutes'}],'Unité');
+  durationUnit.value=s.duration_unit||'hours';
   const content=area('Objectifs, résumé du cours, consignes et activités',s.content||'');
   const pdf=node('input',{type:'file',accept:'.pdf,application/pdf'});
   const images=node('input',{type:'file',accept:'image/jpeg,image/png,image/webp,image/gif',multiple:true});
@@ -231,11 +233,12 @@ async function manageProgram(host,p){
   const videoUrl=input('url','Ou lien vidéo externe (facultatif)',s.video_url||'');
   const min=input('number','Note minimale /20',String(s.min_score??12));
   const pub=node('input',{type:'checkbox'});pub.checked=!!s.is_published;
-  hours.min='0.25';hours.step='0.25';min.min='0';min.max='20';min.step='.5';title.required=true;
+  hours.min='0.01';hours.step='0.01';min.min='0';min.max='20';min.step='.5';title.required=true;
   const fileHint=(text)=>node('p',{class:'lms-small',text});
   form.append(
    field('Titre de la séance',title),
-   field('Durée de la séance (heures)',hours),
+   field('Durée',hours),
+   field('Unité de durée',durationUnit),
    field('Contenu pédagogique / objectifs',content,true),
    field('Document PDF de la séance',pdf,true),
    fileHint(s.pdf_path?'Un PDF est déjà enregistré. Vous pouvez le remplacer.':'Aucun PDF ajouté.'),
@@ -264,7 +267,7 @@ async function manageProgram(host,p){
     if(video.files[0])videoPath=await upload(video.files[0],s.id,'video');
     if(images.files.length){for(const file of images.files){const path=await upload(file,s.id,'image');imagePaths.push(path);}}
     const payload={
-     title:title.value.trim(),duration_hours:hours.value?Number(hours.value):null,
+     title:title.value.trim(),duration_hours:hours.value?Number(hours.value):null,duration_unit:durationUnit.value||'hours',
      content:content.value.trim()||null,pdf_path:pdfPath,image_paths:imagePaths,
      audio_path:audioPath,platform_name:platform.value||null,platform_url:platformUrl.value.trim()||null,
      video_path:videoPath,video_url:videoUrl.value.trim()||null,
@@ -395,7 +398,7 @@ async function openSession(host,s,evaluationMode='per_session'){
  host.replaceChildren(button('← Retour au programme',()=>mount(false),'secondary'),node('h4',{text:'Séance '+s.order_index+' — '+s.title}));
  const r=await db.from('training_sessions').select('*').eq('id',s.id).single();if(r.error){host.append(note(r.error.message,true));return;}const x=r.data;
  const signed=async path=>{if(!path)return null;const {data,error}=await db.storage.from('ifpasp-student-work').createSignedUrl(path,3600);if(error)throw error;return data.signedUrl;};
- if(x.duration_hours)host.append(node('p',{class:'lms-meta',text:'Durée : '+x.duration_hours+' heure(s)'}));
+ if(x.duration_hours)host.append(node('p',{class:'lms-meta',text:'Durée : '+x.duration_hours+' '+(x.duration_unit==='minutes'?'minute(s)':'heure(s)')}));
  if(x.content)host.append(node('div',{class:'lms-content'},x.content));
  if(x.pdf_path){try{const url=await signed(x.pdf_path);host.append(node('p',{},node('a',{href:url,target:'_blank',rel:'noopener noreferrer',text:'📄 Télécharger le support PDF ↗'})));}catch(e){host.append(note('Support PDF indisponible : '+e.message,true));}}
  for(const path of (Array.isArray(x.image_paths)?x.image_paths:[])){try{const url=await signed(path);host.append(node('img',{src:url,alt:'Illustration de la séance',style:'display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0'}));}catch(e){host.append(note('Une image de la séance est indisponible.',true));}}
