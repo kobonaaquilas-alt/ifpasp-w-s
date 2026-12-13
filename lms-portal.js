@@ -139,6 +139,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   host.append(directory,detail);
  }
  async function subjectManager(host){
+  host.replaceChildren();
   const tracks=[...new Set(students.map(s=>s.filiere).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   const form=node('form',{class:'lms-panel lms-grid'});
   const filiere=select([{value:'__all__',label:'Matières communes à toutes les filières'},...tracks.map(x=>({value:x,label:x}))],'Choisir la filière');
@@ -180,6 +181,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
    }catch(x){message(form,x.message,true);}finally{save.disabled=false;}});
   }
   const section=node('section');section.append(node('div',{class:'lms-section-head'},[node('h4',{text:'Formations programmées'}),node('span',{class:'lms-count',text:programList.length+' formation(s)'})]));if(viewMode!=='create')host.append(section);
+  const workspace=node('div',{id:'lmsProgramWorkspace'});host.append(workspace);
   if(!programList.length){if(viewMode!=='create')section.append(note('Aucune formation programmée.'));return;}
   if(viewMode==='create')return;
   const wrap=node('div',{class:'lms-table-wrap'}),table=node('table',{class:'lms-admin-table'}),h=node('tr');['Formation / matière','Filière','Séances','Évaluation','Statut',''].forEach(t=>h.append(node('th',{text:t})));const th=node('thead');th.append(h);table.append(th);const tb=node('tbody');
