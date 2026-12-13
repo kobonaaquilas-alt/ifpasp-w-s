@@ -69,6 +69,9 @@ try {
   assert(lmsSource.includes("diploma_eligible") && lmsSource.includes("answer.required"), "La validation du diplôme ou le contrôle des bonnes réponses est absent");
   assert(lmsSource.includes("downloadDiploma") && lmsSource.includes("Télécharger mon diplôme PDF"), "Le téléchargement du diplôme PDF est absent");
   assert(lmsSource.includes("uploadStudentFile") && lmsSource.includes("ifpasp-student-work") && lmsSource.includes("createSignedUrl"), "Le dépôt sécurisé et la consultation des travaux pratiques sont absents");
+  assert(lmsSource.includes("Cursus scolaire") && lmsSource.includes("Programmer les matières"), "Le cursus scolaire ou le catalogue des matières par filière est absent");
+  assert(lmsSource.includes("start_paper_exam") && lmsSource.includes("submit_paper_exam") && lmsSource.includes("paper_time_limit_minutes") && lmsSource.includes("Temps restant"), "Les épreuves papier chronométrées ne sont pas intégrées");
+  assert(lmsSource.includes("Une seule tentative") && lmsSource.includes("La séance suivante est débloquée") && lmsSource.includes("Toutes les séances sont validées"), "La tentative unique, la progression automatique ou la règle du diplôme est absente");
 
   // Le test d'authentification dépend de la disponibilité de Supabase ;
   // le contrôle des interactions publiques est effectué indépendamment.
