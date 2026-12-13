@@ -526,7 +526,7 @@ async function downloadTranscript(records,student,semesterCount){
    if(y+height>278){pdf.addPage();y=18;}
    pdf.setFont('helvetica','normal');pdf.setFontSize(8.5);pdf.text('S'+sem,15,y);pdf.text(nameLines,43,y);
    pdf.text(r.score===null||r.score===undefined?'—':Number(r.score).toFixed(2),145,y,{align:'center'});
-   pdf.setTextColor(r.validated?20:150,r.validated?110:55,r.validated?65:55);pdf.text(r.validated?'VALIDÉE':r.pending?'EN CORRECTION':'NON VALIDÉE',180,y,{align:'center'});pdf.setTextColor(35,45,55);
+   pdf.setTextColor(r.validated?20:150,r.validated?110:55,r.validated?65:55);pdf.text(r.validated?'VALIDÉE':r.pending?'NON VALIDÉE (CORRECTION)':'NON VALIDÉE',180,y,{align:'center'});pdf.setTextColor(35,45,55);
    y+=height+2;pdf.setDrawColor(225,230,235);pdf.line(14,y-1,196,y-1);
   }
  }
@@ -646,7 +646,7 @@ async function renderStudent(root){
   const semRecords=records.filter(x=>x.semester===sem);if(!semRecords.length)continue;
   const section=node('section',{class:'lms-card'});const semDone=semRecords.filter(x=>x.composed).length,semPassed=semRecords.filter(x=>x.validated).length;section.append(node('h4',{text:'Semestre '+sem+' · '+semRecords.length+' matière(s) · '+semDone+' composée(s) · '+Math.max(0,semRecords.length-semDone)+' restante(s) · '+semPassed+' validée(s)'}));
   for(const r of semRecords){
-   const row=node('div',{class:'lms-student-row'},[node('div',{},[node('strong',{text:r.subject.name}),node('p',{class:'lms-meta',text:r.score===null?'Note : —': 'Note : '+r.score+'/20'})]),node('span',{class:'lms-status'+(r.validated?' good':' bad'),text:r.validated?'✓ Validée':r.pending?'En correction':'Non validée'})]);
+   const row=node('div',{class:'lms-student-row'},[node('div',{},[node('strong',{text:r.subject.name}),node('p',{class:'lms-meta',text:r.score===null?'Note : —': 'Note : '+r.score+'/20'})]),node('span',{class:'lms-status'+(r.validated?' good':' bad'),text:r.validated?'✓ Validée':'Non validée'})]);
    section.append(row);
   }
   panel.append(section);
