@@ -279,6 +279,8 @@ async function manageProgram(host,p){
   const platformUrl=input('url','Lien de la salle ou du groupe',s.platform_url||'');
   const videoUrl=input('url','Ou lien vidéo externe (facultatif)',s.video_url||'');
   const min=input('number','Note minimale /20',String(s.min_score??12));
+  const paper=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'});
+  const paperMinutes=input('number','Temps imparti après ouverture (minutes)',String(s.paper_time_limit_minutes||60));paperMinutes.min='1';
   const pub=node('input',{type:'checkbox'});pub.checked=!!s.is_published;
   hours.min='0.01';hours.step='0.01';min.min='0';min.max='20';min.step='.5';title.required=true;
   const fileHint=(text)=>node('p',{class:'lms-small',text});
@@ -298,6 +300,9 @@ async function manageProgram(host,p){
    field('Fichier vidéo',video,true),
    field('Lien vidéo externe',videoUrl,true),
    field('Note minimale /20',min),
+   field('Insérer une épreuve (PDF ou image)',paper,true),
+   fileHint(s.paper_path?'Une épreuve est déjà enregistrée. Vous pouvez la remplacer.':'Aucune épreuve papier ajoutée.'),
+   field('Temps accordé à partir de « Voir mon épreuve » (minutes)',paperMinutes),
    field('Publication aux étudiants',node('span',{class:'lms-check'},[pub,node('span',{text:'Rendre cette séance accessible dans le compte étudiant'})]),true)
   );
   const save=node('button',{type:'submit',class:'lms-btn primary',text:'Enregistrer la séance'});
@@ -307,9 +312,10 @@ async function manageProgram(host,p){
    try{
     if(!title.value.trim())throw Error('Le titre de la séance est obligatoire.');
     if(hours.value&&Number(hours.value)<=0)throw Error('La durée doit être supérieure à zéro.');
-    let pdfPath=s.pdf_path||null,audioPath=s.audio_path||null,videoPath=s.video_path||null;
+    let pdfPath=s.pdf_path||null,audioPath=s.audio_path||null,videoPath=s.video_path||null,paperPath=s.paper_path||null;
     let imagePaths=Array.isArray(s.image_paths)?s.image_paths:[];
     if(pdf.files[0])pdfPath=await upload(pdf.files[0],s.id,'pdf');
+    if(paper.files[0])paperPath=await uploadAdminPaper(paper.files[0],s.id);
     if(audio.files[0])audioPath=await upload(audio.files[0],s.id,'audio');
     if(video.files[0])videoPath=await upload(video.files[0],s.id,'video');
     if(images.files.length){for(const file of images.files){const path=await upload(file,s.id,'image');imagePaths.push(path);}}
@@ -318,7 +324,7 @@ async function manageProgram(host,p){
      content:content.value.trim()||null,pdf_path:pdfPath,image_paths:imagePaths,
      audio_path:audioPath,platform_name:platform.value||null,platform_url:platformUrl.value.trim()||null,
      video_path:videoPath,video_url:videoUrl.value.trim()||null,
-     min_score:p.evaluation_mode==='per_session'?Number(min.value):12,is_published:pub.checked,
+     min_score:p.evaluation_mode==='per_session'?Number(min.value):12,paper_path:paperPath,paper_time_limit_minutes:paperPath?Number(paperMinutes.value):null,is_published:pub.checked,
      updated_at:new Date().toISOString()
     };
     const saved=await db.from('training_sessions').update(payload).eq('id',s.id);
@@ -341,11 +347,11 @@ async function manageProgram(host,p){
   const er=await db.from('final_exams').select('*').eq('program_id',p.id).maybeSingle();if(er.error)throw er.error;
   const exam=er.data,examPanel=node('details',{class:'lms-panel'});
   examPanel.append(node('summary',{text:'Examen final de synthèse'+(exam?' — '+exam.title:' — à programmer')}));
-  const ef=node('form',{class:'lms-grid'}),et=input('text','Titre de l’examen',exam?.title||''),ei=area('Consignes',exam?.instructions||''),em=input('number','Note minimale /20',String(exam?.min_score??12));
+  const ef=node('form',{class:'lms-grid'}),et=input('text','Titre de l’examen',exam?.title||''),ei=area('Consignes',exam?.instructions||''),em=input('number','Note minimale /20',String(exam?.min_score??12)),epaper=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'}),etime=input('number','Temps imparti après ouverture (minutes)',String(exam?.paper_time_limit_minutes||60));etime.min='1';
   const ep=node('input',{type:'checkbox'});ep.checked=!!exam?.is_published;
-  ef.append(field('Titre',et),field('Note minimale /20',em),field('Consignes',ei,true),field('Publication',node('span',{class:'lms-check'},[ep,node('span',{text:'Visible par les étudiants après les séances'})]),true));
+  ef.append(field('Titre',et),field('Note minimale /20',em),field('Consignes',ei,true),field('Insérer une épreuve (PDF ou image)',epaper,true),field('Temps accordé après « Voir mon épreuve » (minutes)',etime),field('Publication',node('span',{class:'lms-check'},[ep,node('span',{text:'Visible par les étudiants après les séances'})]),true));
   const es=node('button',{type:'submit',class:'lms-btn primary',text:exam?'Mettre à jour':'Créer l’examen'});ef.append(es);
-  ef.addEventListener('submit',async e=>{e.preventDefault();es.disabled=true;try{const v={program_id:p.id,title:et.value.trim(),instructions:ei.value.trim()||null,min_score:Number(em.value),is_published:ep.checked};const r=exam?await db.from('final_exams').update(v).eq('id',exam.id):await db.from('final_exams').insert(v);if(r.error)throw r.error;await manageProgram(host,p);}catch(err){message(ef,err.message,true);}finally{es.disabled=false;}});
+  ef.addEventListener('submit',async e=>{e.preventDefault();es.disabled=true;try{const v={program_id:p.id,subject_id:p.subject_id||null,title:et.value.trim(),instructions:ei.value.trim()||null,min_score:Number(em.value),is_published:ep.checked};const r=exam?await db.from('final_exams').update(v).eq('id',exam.id).select().single():await db.from('final_exams').insert(v).select().single();if(r.error)throw r.error;let savedExam=r.data;if(epaper.files[0]){const path=await uploadAdminPaper(epaper.files[0],savedExam.id);const up=await db.from('final_exams').update({paper_path:path,paper_time_limit_minutes:Number(etime.value)}).eq('id',savedExam.id);if(up.error)throw up.error;savedExam={...savedExam,paper_path:path};}else if(savedExam.paper_path){const up=await db.from('final_exams').update({paper_time_limit_minutes:Number(etime.value)}).eq('id',savedExam.id);if(up.error)throw up.error;}await manageProgram(host,p);}catch(err){message(ef,err.message,true);}finally{es.disabled=false;}});
   examPanel.append(ef);if(exam)examPanel.append(button('Gérer les questions de l’examen final',()=>questionManager(host,exam,true),'secondary'));host.append(examPanel);
  }
 }
@@ -421,6 +427,16 @@ async function uploadStudentFile(file,userId,folder){
  return 'storage:ifpasp-student-work:'+path;
 }
 
+async function uploadAdminPaper(file,ownerId){
+ if(!file)return null;
+ const allowed=['application/pdf','image/jpeg','image/png','image/webp'];
+ if(!allowed.includes(file.type))throw Error('L’épreuve doit être un fichier PDF ou une image JPG, PNG ou WEBP.');
+ if(file.size>20*1024*1024)throw Error('L’épreuve ne doit pas dépasser 20 Mo.');
+ const safe=file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'epreuve';
+ const path='exam-papers/'+ownerId+'/'+crypto.randomUUID()+'-'+safe;
+ const {error}=await db.storage.from('ifpasp-student-work').upload(path,file,{contentType:file.type,upsert:false});
+ if(error)throw error;return path;
+}
 async function renderStudent(root){
  const r=await db.from('training_programs').select('*').eq('is_published',true).order('title');if(r.error)throw r.error;
  if(!r.data?.length)root.append(note('Aucune formation en ligne publiée pour votre profil.'));
