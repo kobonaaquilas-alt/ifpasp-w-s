@@ -80,12 +80,7 @@ function addPortalVisual(view,kind){
  copy.innerHTML=admin?'<span class="ifpasp-hero-kicker">IFPASP-W · ESPACE DE GESTION</span><h2>Le pilotage académique, en un seul espace.</h2><p>Suivez les dossiers, organisez les enseignements et coordonnez les activités pédagogiques de l’Institut.</p>':'<span class="ifpasp-hero-kicker">IFPASP-W · ESPACE ÉTUDIANT</span><h2>Votre parcours. Vos objectifs. Votre avenir.</h2><p>Retrouvez les informations de votre dossier et accédez à vos activités pédagogiques depuis votre espace personnel.</p>';
  hero.append(img,copy);view.insertBefore(hero,view.firstChild);
  const cards=document.createElement("div");cards.className="ifpasp-quick-grid";
- const entries=admin?[
-  ["users","Étudiants inscrits","Consulter les dossiers et les inscriptions","Étudiants inscrits"],
-  ["book","Matières","Organiser les matières et les affectations","Ajouter une matière"],
-  ["play","Cours en ligne","Programmer les contenus pédagogiques","Programmer un cours en ligne"],
-  ["check","Examens","Préparer les évaluations en ligne","Programmer un examen en ligne"]
- ]:[
+ const entries=admin?[]:[
   ["user","Mon dossier","Consulter les informations de votre inscription","Bienvenue"],
   ["book","Mes matières","Retrouver les matières à composer","Matières à composer"],
   ["play","Cours en ligne","Accéder aux cours programmés","Cours en ligne"],
@@ -99,17 +94,19 @@ function addPortalVisual(view,kind){
   user:'<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>'
  };
  const iconSvg=name=>'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(iconPaths[name]||iconPaths.book)+'</g></svg>';
- entries.forEach(([icon,title,desc,target])=>{
-  const card=document.createElement("button");card.type="button";card.className="ifpasp-quick-card";
-  card.innerHTML='<span class="ifpasp-quick-icon">'+iconSvg(icon)+'</span><strong>'+title+'</strong><small>'+desc+'</small>';
-  card.addEventListener("click",()=>{
-   const headings=Array.from(view.querySelectorAll("h2,h3,h4,strong"));
-   const found=headings.find(el=>(el.textContent||"").trim().toLowerCase().includes(target.toLowerCase()));
-   (found||view).scrollIntoView({behavior:"auto",block:"start"});
+ if(entries.length){
+  entries.forEach(([icon,title,desc,target])=>{
+   const card=document.createElement("button");card.type="button";card.className="ifpasp-quick-card";
+   card.innerHTML='<span class="ifpasp-quick-icon">'+iconSvg(icon)+'</span><strong>'+title+'</strong><small>'+desc+'</small>';
+   card.addEventListener("click",()=>{
+    const headings=Array.from(view.querySelectorAll("h2,h3,h4,strong"));
+    const found=headings.find(el=>(el.textContent||"").trim().toLowerCase().includes(target.toLowerCase()));
+    (found||view).scrollIntoView({behavior:"auto",block:"start"});
+   });
+   cards.appendChild(card);
   });
-  cards.appendChild(card);
- });
- hero.insertAdjacentElement("afterend",cards);
+  hero.insertAdjacentElement("afterend",cards);
+ }
 }
 
 
@@ -269,7 +266,11 @@ function renderAcademicList(view,id,title,items,type,isAdmin,error){
 }
 async function loadAcademicActivities(c,profile,isAdmin){
  const studentView=$("studentView"),adminView=$("adminView"),view=isAdmin?adminView:studentView;
- if(!isAdmin)studentView?.querySelector(".extra-tiles")?.remove();
+ if(isAdmin){
+  ["ifpaspAdminCourses","ifpaspAdminExams"].forEach(id=>document.getElementById(id)?.remove());
+  return;
+ }
+ studentView?.querySelector(".extra-tiles")?.remove();
  const [courses,exams]=await Promise.all([
   c.from("online_courses").select("id,title,filiere,study_level,scheduled_at,meeting_url,description,is_published").order("scheduled_at",{ascending:true}),
   c.from("online_exams").select("id,title,filiere,study_level,scheduled_at,duration_minutes,instructions,is_published").order("scheduled_at",{ascending:true})
