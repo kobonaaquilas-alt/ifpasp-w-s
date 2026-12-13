@@ -196,8 +196,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
         if(reviewed.error)message(card,reviewed.error.message,true);else{message(card,'Notes enregistrées. Moyenne : '+reviewed.data.score+'/20. '+(reviewed.data.passed?'Toutes les matières sont validées.':'Au moins une matière reste non validée.'));await submissionQueue(host,kind);}
        },'primary'));
       }else{
-       const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';card.append(field('Donner la note définitive',grade));
-       card.append(button('Enregistrer la note',async()=>{
+       const grade=input('number','Note définitive sur 20','0');grade.min='0';grade.max='20';grade.step='.25';card.append(field('Donner la note définitive',grade),note('Donner la note à l’étudiant après vérification de sa copie.'));
+       card.append(button('Donner la note à l’étudiant',async()=>{
         const fn=item.kind==='paper'?'review_paper_exam_attempt':(isExam?'review_final_exam_attempt_score':'review_training_attempt_score');
         const args=item.kind==='paper'?{p_attempt_id:item.id,p_score:Number(grade.value)}:{p_attempt_id:item.id,p_score:Number(grade.value)};
         const reviewed=await db.rpc(fn,args);if(reviewed.error)message(card,reviewed.error.message,true);else{message(card,'Note définitive : '+reviewed.data.score+'/20 — '+(reviewed.data.passed?'validé':'non validé'));await submissionQueue(host,kind);}
