@@ -539,7 +539,7 @@ async function showProgram(card,p){
 }
 async function openPaperExam(host,target,kind){
  const id=target.id,session=kind==='session',minutes=Number(target.paper_time_limit_minutes||0),path=target.paper_path;
- host.replaceChildren(button('← Retour au parcours',()=>mount(false),'secondary'),node('h4',{text:target.title||'Épreuve à composer'}));
+ if(!session)host.replaceChildren(button('← Retour au parcours',()=>mount(false),'secondary'),node('h4',{text:target.title||'Épreuve à composer'}));
  const userResult=await db.auth.getUser(),user=userResult.data?.user;if(userResult.error||!user)throw Error('Session étudiant introuvable.');
  if(!path||minutes<1){host.append(note('Épreuve non configurée correctement par l’administration.',true));return;}
  const existing=await db.from('paper_exam_attempts').select('*').eq(session?'session_id':'final_exam_id',id).eq('student_id',user.id).order('created_at',{ascending:false}).limit(1);
