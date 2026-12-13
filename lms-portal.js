@@ -453,13 +453,47 @@ async function uploadAdminPaper(file,ownerId){
  if(error)throw error;return path;
 }
 async function renderStudent(root){
- const r=await db.from('training_programs').select('*').eq('is_published',true).order('title');if(r.error)throw r.error;
- if(!r.data?.length)root.append(note('Aucune formation en ligne publiée pour votre profil.'));
- for(const p of (r.data||[])){const card=node('article',{class:'lms-card'});card.append(node('h3',{text:p.title}),node('p',{class:'lms-meta',text:(p.domain||'Formation générale')+' · '+(p.filiere||'Toutes les filières')+' · '+(p.parcours||'Tous parcours')}));if(p.description)card.append(node('p',{class:'lms-content',text:p.description}));card.append(button('Afficher mon programme',()=>showProgram(card,p)));root.append(card);}
- const me=await db.auth.getUser(),profile=me.data?.user?await db.from('profiles').select('filiere,parcours,study_level,enrollment_status').eq('id',me.data.user.id).maybeSingle():{data:null};
+ const me=await db.auth.getUser(),user=me.data?.user;
+ const profile=user?await db.from('profiles').select('filiere,parcours,study_level,enrollment_status').eq('id',user.id).maybeSingle():{data:null};
+ const student=profile.data;
+ const [subjectsResult,programResult]=await Promise.all([
+  db.from('training_subjects').select('*').order('filiere').order('name'),
+  db.from('training_programs').select('*').eq('is_published',true).order('title')
+ ]);
+ if(subjectsResult.error)throw subjectsResult.error;if(programResult.error)throw programResult.error;
+ const subjects=(subjectsResult.data||[]).filter(s=>!s.filiere||s.filiere===student?.filiere);
+ const programs=(programResult.data||[]).filter(p=>student?.enrollment_status==='validated'&&(!p.filiere||p.filiere===student.filiere)&&(!p.parcours||p.parcours===student.parcours)&&(!p.study_level||p.study_level===student.study_level));
+ const panel=node('section',{class:'lms-panel'});panel.append(node('h3',{text:'Cursus scolaire'}),node('p',{class:'lms-intro',text:'Suivez les matières programmées, celles déjà composées et les validations obtenues.'}));
+ const records=[];
+ for(const subject of subjects){
+  const p=programs.find(x=>x.subject_id===subject.id);
+  let composed=false,validated=false,detail='Formation non encore programmée';
+  if(p){
+   const progress=await db.rpc('get_training_program_progress',{p_program_id:p.id});
+   if(!progress.error&&progress.data){
+    const d=progress.data,sessions=(d.sessions||[]).filter(x=>x.is_published);
+    if(d.evaluation_mode==='final_only'){
+     const exam=await db.from('final_exams').select('id').eq('program_id',p.id).maybeSingle();
+     if(exam.data){const [a,b]=await Promise.all([db.from('final_exam_attempts').select('id').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1),db.from('paper_exam_attempts').select('id').eq('final_exam_id',exam.data.id).eq('student_id',user.id).limit(1)]);composed=!!(a.data?.length||b.data?.length);}
+    }else composed=sessions.length>0&&sessions.every(x=>Number(x.attempt_count)>0);
+    validated=!!d.diploma_eligible;
+    detail=validated?'Matière validée':composed?'Composée — non validée': 'À composer';
+   }
+  }
+  records.push({subject,program:p,composed,validated,detail});
+ }
+ const composedCount=records.filter(x=>x.composed).length,validatedCount=records.filter(x=>x.validated).length,remaining=Math.max(0,records.length-composedCount),notValidated=composedCount-validatedCount;
+ const stats=node('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0'});
+ [[records.length,'Matières programmées'],[composedCount,'Matières composées'],[remaining,'Matières restantes'],[validatedCount,'Matières validées'],[notValidated,'Non validées']].forEach(([n,label])=>stats.append(node('div',{class:'lms-card',style:'margin:0;text-align:center'},[node('strong',{text:String(n),style:'display:block;font-size:25px;color:#173a5c'}),node('span',{class:'lms-small',text:label})])));
+ panel.append(stats);
+ for(const r of records){const row=node('div',{class:'lms-card'},[node('strong',{text:r.subject.name}),node('p',{class:'lms-meta',text:r.detail+(r.program?' · '+r.program.title:'')})]);row.append(node('span',{class:'lms-status'+(r.validated?' good':''),text:r.validated?'Validée':r.composed?'Composée — non validée':r.program?'À composer':'En attente de programmation'}));panel.append(row);}
+ if(!records.length)panel.append(note('Aucune matière n’a encore été programmée pour votre filière.'));
+ root.append(panel);
+ if(!programs.length)root.append(note('Aucune formation en ligne publiée pour votre profil.'));
+ for(const p of programs){const card=node('article',{class:'lms-card'});card.append(node('h3',{text:p.title}),node('p',{class:'lms-meta',text:(p.domain||'Formation générale')+' · '+(p.filiere||'Toutes les filières')+' · '+(p.parcours||'Tous parcours')}));if(p.description)card.append(node('p',{class:'lms-content',text:p.description}));card.append(button('Afficher mon programme',()=>showProgram(card,p)));root.append(card);}
  const independent=await db.from('final_exams').select('*').is('program_id',null).eq('is_published',true).order('scheduled_at',{ascending:true});
- const eligible=(independent.data||[]).filter(ex=>profile.data?.enrollment_status==='validated'&&(!ex.filiere||ex.filiere===profile.data.filiere)&&(!ex.parcours||ex.parcours===profile.data.parcours)&&(!ex.study_level||ex.study_level===profile.data.study_level));
- if(!independent.error&&eligible.length){const panel=node('section',{class:'lms-panel'});panel.append(node('h3',{text:'Examens programmés'}));for(const ex of eligible){const c=node('article',{class:'lms-card'});c.append(node('h4',{text:ex.title}),node('p',{class:'lms-meta',text:({weekend:'Examen de fin de semaine',fin_formation:'Examen de fin de formation',autre:'Autre examen'})[ex.exam_type]+' · '+(ex.filiere||'Toutes les filières')+' · '+(ex.scheduled_at?new Date(ex.scheduled_at).toLocaleString('fr-FR'):'Date à venir')+' · '+(ex.duration_minutes||'—')+' min'}));if(ex.instructions)c.append(node('p',{class:'lms-content',text:ex.instructions}));c.append(button('Commencer l’examen',()=>openFinal(c,ex)));panel.append(c);}root.append(panel);}
+ const eligible=(independent.data||[]).filter(ex=>student?.enrollment_status==='validated'&&(!ex.filiere||ex.filiere===student.filiere)&&(!ex.parcours||ex.parcours===student.parcours)&&(!ex.study_level||ex.study_level===student.study_level));
+ if(!independent.error&&eligible.length){const examPanel=node('section',{class:'lms-panel'});examPanel.append(node('h3',{text:'Examens programmés'}));for(const ex of eligible){const card=node('article',{class:'lms-card'});card.append(node('h4',{text:ex.title}),node('p',{class:'lms-meta',text:({weekend:'Examen de fin de semaine',fin_formation:'Examen de fin de formation',autre:'Autre examen'})[ex.exam_type]+' · '+(ex.filiere||'Toutes les filières')+' · '+(ex.scheduled_at?new Date(ex.scheduled_at).toLocaleString('fr-FR'):'Date à venir')+' · '+(ex.duration_minutes||'—')+' min'}));if(ex.instructions)card.append(node('p',{class:'lms-content',text:ex.instructions}));card.append(button(ex.paper_path?'Voir mon épreuve':'Commencer l’examen',()=>openFinal(card,ex)));examPanel.append(card);}root.append(examPanel);}
  const claim=node('details',{class:'lms-panel'}),form=node('form',{class:'lms-grid'}),subject=input('text','Objet de la réclamation'),body=area('Décrivez clairement votre difficulté ou votre demande');subject.required=true;body.required=true;form.append(field('Objet',subject),field('Votre message',body,true));const send=node('button',{type:'submit',class:'lms-btn primary',text:'Envoyer la réclamation'});form.append(node('div',{class:'lms-actions full'},send));claim.append(node('summary',{text:'✉  Mes réclamations et demandes'}),form);root.append(claim);
  form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;try{const u=await db.auth.getUser();if(u.error||!u.data.user)throw Error('Session étudiant introuvable.');const saved=await db.from('student_claims').insert({student_id:u.data.user.id,subject:subject.value.trim(),message:body.value.trim()});if(saved.error)throw saved.error;form.reset();message(form,'Votre réclamation a été envoyée à l’administration.');}catch(x){message(form,x.message,true);}finally{send.disabled=false;}});
  const mine=await db.from('student_claims').select('subject,status,admin_response,created_at').order('created_at',{ascending:false});if(!mine.error&&(mine.data||[]).length){const list=node('div');mine.data.forEach(c=>list.append(node('article',{class:'lms-card'},[node('strong',{text:c.subject}),node('p',{class:'lms-meta',text:(c.status==='resolved'?'Résolue':c.status==='in_review'?'En cours de traitement':'En attente')+' · '+new Date(c.created_at).toLocaleDateString('fr-FR')}),c.admin_response?node('p',{class:'lms-content',text:'Réponse : '+c.admin_response}):null])));claim.append(list);}
