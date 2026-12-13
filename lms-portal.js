@@ -140,25 +140,63 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  }
  async function subjectManager(host){
   host.replaceChildren();
-  const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];const tracks=[...new Set([...catalog,...students.map(s=>s.filiere).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'fr'));
+  const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];
+  const tracks=[...new Set([...catalog,...students.map(s=>s.filiere).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'fr'));
+  const [curriculaResult,list]=await Promise.all([db.from('filiere_curricula').select('*'),db.from('training_subjects').select('*').order('filiere').order('semester_number').order('name')]);
+  if(curriculaResult.error)throw curriculaResult.error;if(list.error)throw list.error;
+  const curricula=new Map((curriculaResult.data||[]).map(x=>[x.filiere,x.semester_count]));
   const form=node('form',{class:'lms-panel lms-grid'});
   const filiere=select([{value:'__all__',label:'Matières communes à toutes les filières'},...tracks.map(x=>({value:x,label:x}))],'Choisir la filière');
-  const count=input('number','Nombre de matières à créer','1');count.min='1';count.max='100';count.step='1';
-  const names=node('div',{class:'lms-grid'}),generate=button('Préparer les champs',()=>{names.replaceChildren();const n=Math.max(1,Math.min(100,Number(count.value)||1));for(let i=1;i<=n;i++){const f=input('text','Nom de la matière '+i);f.required=true;f.dataset.subject='1';names.append(field('Matière '+i,f));}});
-  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Enregistrer les matières'});
-  form.append(field('Filière',filiere),field('Nombre de matières',count),generate,names,save);host.append(form);
-  generate.click();
-  form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{
-   const vals=[...names.querySelectorAll('[data-subject]')].map(x=>x.value.trim()).filter(Boolean);
-   if(vals.length!==Number(count.value))throw Error('Renseignez le nom de chaque matière.');
-   const rows=vals.map(name=>({name,filiere:filiere.value==='__all__'?null:filiere.value}));
-   const ins=await db.from('training_subjects').insert(rows);if(ins.error)throw ins.error;
-   message(form,vals.length+' matière(s) enregistrée(s).');await subjectManager(host);
-  }catch(err){message(form,err.message,true);}finally{save.disabled=false;}});
-  const list=await db.from('training_subjects').select('*').order('filiere').order('name');if(list.error)throw list.error;
-  const grouped=new Map();(list.data||[]).forEach(x=>{const k=x.filiere||'Toutes les filières';if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(x);});
-  for(const [f,arr] of grouped){const box=node('details',{class:'lms-panel'});box.append(node('summary',{text:f+' · '+arr.length+' matière(s)'}));for(const x of arr){const row=node('div',{class:'lms-student-row'},[node('strong',{text:x.name}),button('Supprimer',async()=>{const used=await db.from('training_programs').select('id',{count:'exact',head:true}).eq('subject_id',x.id);if(used.error)throw used.error;if(used.count)throw Error('Cette matière est déjà liée à une formation.');const del=await db.from('training_subjects').delete().eq('id',x.id);if(del.error)message(box,del.error.message,true);else subjectManager(host);},'danger')]);box.append(row);}host.append(box);}
-  if(!list.data?.length)host.append(note('Aucune matière enregistrée pour le moment.'));
+  const semesters=input('number','Nombre de semestres pour cette filière','2');semesters.min='1';semesters.max='20';semesters.step='1';semesters.required=true;
+  const blocks=node('div',{class:'lms-grid'}),generate=button('Préparer les matières par semestre',()=>{
+   blocks.replaceChildren();
+   const n=Math.max(1,Math.min(20,Number(semesters.value)||1));
+   for(let sem=1;sem<=n;sem++){
+    const group=node('section',{class:'lms-card'}),count=input('number','Nombre de matières du semestre '+sem,'1');count.min='0';count.max='100';count.step='1';
+    const names=node('div',{class:'lms-grid'}),make=button('Préparer les noms des matières',()=>{
+     names.replaceChildren();const total=Math.max(0,Math.min(100,Number(count.value)||0));
+     for(let i=1;i<=total;i++){const f=input('text','Nom de la matière '+i+' — Semestre '+sem);f.required=true;f.dataset.subject='1';names.append(field('Matière '+i,f));}
+    },'secondary');
+    count.addEventListener('change',()=>make.click());
+    group.append(node('h4',{text:'Semestre '+sem}),field('Nombre de matières',count),make,names);blocks.append(group);make.click();
+   }
+  });
+  filiere.addEventListener('change',()=>{semesters.value=String(curricula.get(filiere.value)||curricula.get('__all__')||2);generate.click();});
+  semesters.value=String(curricula.get('__all__')||2);
+  const save=node('button',{type:'submit',class:'lms-btn primary',text:'Enregistrer le programme semestriel et les matières'});
+  form.append(field('Filière',filiere),field('Nombre de semestres',semesters),generate,blocks,save);host.append(form);generate.click();
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();save.disabled=true;
+   try{
+    const n=Math.max(1,Math.min(20,Number(semesters.value)||1)),f=filiere.value==='__all__'?'__all__':filiere.value;
+    const rows=[];
+    for(let sem=1;sem<=n;sem++){
+     const group=blocks.children[sem-1],inputs=[...(group?.querySelectorAll('[data-subject]')||[])];
+     if(inputs.some(x=>!x.value.trim()))throw Error('Renseignez tous les noms des matières du semestre '+sem+'.');
+     inputs.forEach(x=>rows.push({name:x.value.trim(),filiere:f==='__all__'?null:f,semester_number:sem,is_active:true}));
+    }
+    const config=await db.from('filiere_curricula').upsert({filiere:f,semester_count:n,updated_at:new Date().toISOString()},{onConflict:'filiere'});
+    if(config.error)throw config.error;
+    if(rows.length){const ins=await db.from('training_subjects').insert(rows);if(ins.error)throw ins.error;}
+    message(form,rows.length+' matière(s) répartie(s) sur '+n+' semestre(s) enregistrée(s).');
+    await subjectManager(host);
+   }catch(err){message(form,err.message,true);}finally{save.disabled=false;}
+  });
+  const edit=node('section');edit.append(node('h3',{text:'Matières existantes — modification à tout moment'}));
+  const grouped=new Map();(list.data||[]).forEach(x=>{const k=(x.filiere||'__all__')+'|'+(x.semester_number||1);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(x);});
+  for(const [key,arr] of grouped){
+   const [track,sem]=key.split('|'),box=node('details',{class:'lms-panel'});box.append(node('summary',{text:(track==='__all__'?'Matières communes':track)+' · Semestre '+sem+' · '+arr.length+' matière(s)'}));
+   for(const x of arr){
+    const row=node('div',{class:'lms-grid lms-card'}),name=input('text','Nom de la matière',x.name),semSelect=select(Array.from({length:Math.max(1,curricula.get(track)||curricula.get('__all__')||Number(sem))},(_,i)=>({value:String(i+1),label:'Semestre '+(i+1)})),'Semestre');semSelect.value=String(x.semester_number||1);
+    row.append(field('Intitulé',name),field('Semestre',semSelect));
+    row.append(button('Enregistrer la modification',async()=>{const u=await db.from('training_subjects').update({name:name.value.trim(),semester_number:Number(semSelect.value)}).eq('id',x.id);if(u.error)message(row,u.error.message,true);else subjectManager(host);},'secondary'));
+    row.append(button('Supprimer',async()=>{const used=await db.from('training_programs').select('id',{count:'exact',head:true}).eq('subject_id',x.id);if(used.error)throw used.error;if(used.count)throw Error('Cette matière est déjà liée à une formation.');const del=await db.from('training_subjects').delete().eq('id',x.id);if(del.error)message(row,del.error.message,true);else subjectManager(host);},'danger'));
+    box.append(row);
+   }
+   edit.append(box);
+  }
+  if(!(list.data||[]).length)edit.append(note('Aucune matière enregistrée pour le moment.'));
+  host.append(edit);
  }
  async function programManager(host,viewMode='all'){
   const [sr,pr]=await Promise.all([db.from('training_subjects').select('*').order('filiere').order('name'),db.from('training_programs').select('*').order('created_at',{ascending:false})]);
