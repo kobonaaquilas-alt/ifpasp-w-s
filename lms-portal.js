@@ -366,21 +366,36 @@ async function questionManager(host,parent,final){
 }
 
 async function reviewQueue(host){
- host.replaceChildren();const [a,b]=await Promise.all([db.from('training_attempts').select('*').eq('status','pending_review').order('submitted_at'),db.from('final_exam_attempts').select('*').eq('status','pending_review').order('submitted_at')]);
- if(a.error||b.error){host.append(note((a.error||b.error).message,true));return;}const all=[...(a.data||[]).map(x=>({...x,kind:'session'})),...(b.data||[]).map(x=>({...x,kind:'final'}))];
- if(!all.length){host.append(note('Aucune copie en attente.',true));return;}
- for(const a of all){
-  const table=a.kind==='session'?'training_questions':'final_exam_questions',fk=a.kind==='session'?'session_id':'final_exam_id',parent=a.session_id||a.final_exam_id;
+ host.replaceChildren();
+ const [a,b,papers]=await Promise.all([
+  db.from('training_attempts').select('*').eq('status','pending_review').order('submitted_at'),
+  db.from('final_exam_attempts').select('*').eq('status','pending_review').order('submitted_at'),
+  db.from('paper_exam_attempts').select('*').eq('status','pending_review').order('submitted_at')
+ ]);
+ if(a.error||b.error||papers.error){host.append(note((a.error||b.error||papers.error).message,true));return;}
+ const all=[...(a.data||[]).map(x=>({...x,kind:'session'})),...(b.data||[]).map(x=>({...x,kind:'final'})),...(papers.data||[]).map(x=>({...x,kind:'paper'}))];
+ if(!all.length){host.append(note('Aucune copie en attente de correction.'));return;}
+ for(const item of all){
+  if(item.kind==='paper'){
+   const parent=item.session_id?await db.from('training_sessions').select('title,order_index').eq('id',item.session_id).maybeSingle():await db.from('final_exams').select('title').eq('id',item.final_exam_id).maybeSingle();
+   const title=parent.data?.title||'Épreuve papier';
+   const c=node('div',{class:'lms-card'},[node('h4',{text:title}),node('p',{class:'lms-meta',text:'Copie papier · Étudiant '+item.student_id+' · Soumise le '+new Date(item.submitted_at).toLocaleString('fr-FR')})]);
+   if(item.submission_path){const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(item.submission_path,3600);if(signed.error)c.append(note('Copie inaccessible : '+signed.error.message,true));else c.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger la copie de l’étudiant ↗'})));}
+   const grade=input('number','Note sur 20','0');grade.min='0';grade.max='20';grade.step='.25';c.append(field('Note attribuée /20',grade));
+   c.append(button('Valider la correction',async()=>{const r=await db.rpc('review_paper_exam_attempt',{p_attempt_id:item.id,p_score:Number(grade.value)});if(r.error)message(c,r.error.message,true);else{message(c,'Note : '+r.data.score+'/20 — '+(r.data.passed?'validé':'non validé'));await reviewQueue(host);}}));
+   host.append(c);continue;
+  }
+  const table=item.kind==='session'?'training_questions':'final_exam_questions',fk=item.kind==='session'?'session_id':'final_exam_id',parent=item.session_id||item.final_exam_id;
   const qs=await db.from(table).select('id,prompt,question_type,points').eq(fk,parent).in('question_type',['short_answer','file_upload']);
   const max=(qs.data||[]).reduce((n,q)=>n+Number(q.points),0);
-  const c=node('div',{class:'lms-card'},[node('h4',{text:a.kind==='session'?'Évaluation de séance':'Examen final'}),node('p',{class:'lms-meta',text:'Étudiant '+a.student_id+' · points automatiques '+a.auto_points+'/'+a.max_points})]);
+  const c=node('div',{class:'lms-card'},[node('h4',{text:item.kind==='session'?'Évaluation de séance':'Examen final'}),node('p',{class:'lms-meta',text:'Étudiant '+item.student_id+' · points automatiques '+item.auto_points+'/'+item.max_points})]);
   for(const q of (qs.data||[])){
-   const val=String(a.answers?.[q.id]??'');c.append(node('p',{text:q.prompt+' — '+(val.startsWith('storage:')?'Fichier joint :':'Réponse :')}));
-   if(val.startsWith('storage:')){const bits=val.split(':');const bucket=bits[1],path=bits.slice(2).join(':');const signed=await db.storage.from(bucket).createSignedUrl(path,3600);if(signed.error)c.append(note('Fichier inaccessible : '+signed.error.message,true));else c.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger le travail joint ↗'})));}
+   const val=String(item.answers?.[q.id]??'');c.append(node('p',{text:q.prompt+' — '+(val.startsWith('storage:')?'Fichier joint :':'Réponse :')}));
+   if(val.startsWith('storage:')){const bits=val.split(':');const signed=await db.storage.from(bits[1]).createSignedUrl(bits.slice(2).join(':'),3600);if(signed.error)c.append(note('Fichier inaccessible : '+signed.error.message,true));else c.append(node('p',{},node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir / télécharger le travail joint ↗'})));}
    else c.append(node('p',{class:'lms-content',text:val}));
   }
   const grade=input('number','Points manuels / '+max,'0');grade.min='0';grade.max=String(max);grade.step='.1';c.append(field('Note manuelle / '+max,grade));
-  c.append(button('Valider la correction',async()=>{const fn=a.kind==='session'?'review_training_attempt':'review_final_exam_attempt';const r=await db.rpc(fn,{p_attempt_id:a.id,p_manual_points:Number(grade.value)});if(r.error)message(c,r.error.message,true);else{message(c,'Note finale : '+r.data.score+'/20 — '+(r.data.passed?'réussi':'non validé'));await reviewQueue(host);}}));
+  c.append(button('Valider la correction',async()=>{const fn=item.kind==='session'?'review_training_attempt':'review_final_exam_attempt';const r=await db.rpc(fn,{p_attempt_id:item.id,p_manual_points:Number(grade.value)});if(r.error)message(c,r.error.message,true);else{message(c,'Note finale : '+r.data.score+'/20 — '+(r.data.passed?'réussi':'non validé'));await reviewQueue(host);}}));
   host.append(c);
  }
 }
