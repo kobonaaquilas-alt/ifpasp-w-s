@@ -640,9 +640,9 @@ async function renderStudent(root){
  panel.append(stats);
  for(let sem=1;sem<=semesterCount;sem++){
   const semRecords=records.filter(x=>x.semester===sem);if(!semRecords.length)continue;
-  const section=node('section',{class:'lms-card'});section.append(node('h4',{text:'Semestre '+sem+' · '+semRecords.length+' matière(s)'}));
+  const section=node('section',{class:'lms-card'});const semDone=semRecords.filter(x=>x.composed).length,semPassed=semRecords.filter(x=>x.validated).length;section.append(node('h4',{text:'Semestre '+sem+' · '+semRecords.length+' matière(s) · '+semDone+' composée(s) · '+Math.max(0,semRecords.length-semDone)+' restante(s) · '+semPassed+' validée(s)'}));
   for(const r of semRecords){
-   const row=node('div',{class:'lms-student-row'},[node('div',{},[node('strong',{text:r.subject.name}),node('p',{class:'lms-meta',text:r.score===null?'Note : —': 'Note : '+r.score+'/20'})]),node('span',{class:'lms-status'+(r.validated?' good':' bad'),text:r.validated?'Validée':r.pending?'En correction':'Non validée'})]);
+   const row=node('div',{class:'lms-student-row'},[node('div',{},[node('strong',{text:r.subject.name}),node('p',{class:'lms-meta',text:r.score===null?'Note : —': 'Note : '+r.score+'/20'})]),node('span',{class:'lms-status'+(r.validated?' good':' bad'),text:r.validated?'✓ Validée':r.pending?'En correction':'Non validée'})]);
    section.append(row);
   }
   panel.append(section);
