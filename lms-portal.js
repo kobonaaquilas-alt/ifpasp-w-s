@@ -567,6 +567,7 @@ async function openPaperExam(host,target,kind){
   const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(path,3600);if(signed.error)throw signed.error;
   const url=signed.data.signedUrl;
   if(['.png','.jpg','.jpeg','.webp'].some(ext=>path.toLowerCase().endsWith(ext)))host.append(node('img',{src:url,alt:'Épreuve à composer',style:'display:block;width:100%;max-height:650px;object-fit:contain;margin:14px 0;border:1px solid #dce5ee;border-radius:10px'}));
+  else if(path.toLowerCase().endsWith('.pdf'))host.append(node('iframe',{src:url,title:'Épreuve PDF à consulter',style:'display:block;width:100%;height:70vh;min-height:420px;margin:14px 0;border:1px solid #dce5ee;border-radius:10px;background:#fff'}));
   host.append(node('p',{},node('a',{href:url,target:'_blank',rel:'noopener noreferrer',download:'epreuve',text:'Télécharger / enregistrer mon épreuve ↗'})));
   const clock=node('h3',{class:'lms-note',text:'Temps restant : --:--'});clock.style.cssText='font-size:24px;text-align:center;padding:16px;background:#fff6e5;border-radius:10px;color:#8a5b11';host.append(clock);
   const form=node('form',{class:'lms-panel lms-grid'}),submission=node('input',{type:'file',accept:'application/pdf,image/jpeg,image/png,image/webp'});submission.required=true;
