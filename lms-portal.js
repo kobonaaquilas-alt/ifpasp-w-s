@@ -393,7 +393,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   if(formatInputs.paper.checked)paperBlock.append(field('Téléverser le sujet (PDF ou image)',paper,true),field('Temps accordé après ouverture du sujet (minutes)',paperMinutes));
   const labels={multiple_choice:'Ajouter une question QCM',multiple_select:'Ajouter une question à réponses multiples',true_false:'Ajouter une question Vrai/Faux',short_answer:'Ajouter une question rédigée'};
   ['multiple_choice','multiple_select','true_false','short_answer'].forEach(t=>{if(formatInputs[t].checked)questionAdders.append(button(labels[t],()=>makeQuestion(t),'secondary'));});
-  for(let i=questionRows.length-1;i>=0;i--){if(!formatInputs[questionRows[i].type].checked){questionRows[i].card.remove();questionRows.splice(i,1);}}
+  questionRows.forEach(row=>{row.card.hidden=!formatInputs[row.type].checked;});
  };
  Object.values(formatInputs).forEach(c=>c.addEventListener('change',refreshFormats));
  form.append(field('Type d’examen',kind),field('Filière concernée',filiere),subjectPicker,subjectSchedulePanel,field('Intitulé de l’examen',title),field('Parcours (facultatif)',parcours),field('Niveau (facultatif)',level),field('Durée globale (minutes)',duration),field('Note minimale /20',min),field('Date et heure d’ouverture',start),field('Date et heure de clôture',end),field('Consignes et contexte',instructions,true),node('div',{class:'lms-field full'},[node('span',{text:'Modalités de l’épreuve — choisissez une ou plusieurs options'}),formats]),paperBlock,questionAdders,questionBlocks,field('Publication',node('span',{class:'lms-check'},[published,node('span',{text:'Rendre visible aux étudiants concernés'})]),true));
@@ -434,10 +434,10 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
    else{const made=await db.from('final_exams').insert(payload).select().single();if(made.error)throw made.error;examId=made.data.id;}
    if(!editing||!hasAttempts){const oldLinks=await db.from('final_exam_subjects').delete().eq('final_exam_id',examId);if(oldLinks.error)throw oldLinks.error;
    const links=await db.from('final_exam_subjects').insert(selected.map(subject_id=>{const row=examKind==='semester_end'?subjectScheduleInputs.get(subject_id):null;return {final_exam_id:examId,subject_id,min_score:Number(min.value),scheduled_at:row?.scheduled.value?new Date(row.scheduled.value).toISOString():null,duration_minutes:row?.duration.value?Number(row.duration.value):null,instructions:row?.instructions.value.trim()||null};}));if(links.error)throw links.error;}
-   if(editing&&!hasAttempts){const keepIds=questionRows.map(q=>q.existingId).filter(Boolean),removeIds=originalQuestionIds.filter(id=>!keepIds.includes(id));if(removeIds.length){const removed=await db.from('final_exam_questions').delete().in('id',removeIds);if(removed.error)throw removed.error;}}
+   if(editing&&!hasAttempts){const keepIds=activeRows.map(q=>q.existingId).filter(Boolean),removeIds=originalQuestionIds.filter(id=>!keepIds.includes(id));if(removeIds.length){const removed=await db.from('final_exam_questions').delete().in('id',removeIds);if(removed.error)throw removed.error;}}
    if(selectedFormats.includes('paper')&&paper.files[0]){const path=await uploadAdminPaper(paper.files[0],examId);const upd=await db.from('final_exams').update({paper_path:path,paper_time_limit_minutes:Number(paperMinutes.value)||60}).eq('id',examId);if(upd.error)throw upd.error;}
-   for(let i=0;i<questionRows.length;i++){
-    const row=questionRows[i];if(hasAttempts&&row.existingId)continue;const opts=['multiple_choice','multiple_select'].includes(row.type)?row.options.value.split('\n').map(x=>x.trim()).filter(Boolean):[];
+   for(let i=0;i<activeRows.length;i++){
+    const row=activeRows[i];if(hasAttempts&&row.existingId)continue;const opts=['multiple_choice','multiple_select'].includes(row.type)?row.options.value.split('\n').map(x=>x.trim()).filter(Boolean):[];
     let correct='manual_review';if(row.type==='multiple_choice')correct=row.answer.value.trim();if(row.type==='multiple_select')correct=row.answer.value.split('\n').map(x=>x.trim()).filter(Boolean);if(row.type==='true_false')correct=row.tf.value==='true';
     const saved=await db.rpc('admin_upsert_final_question',{p_question_id:row.existingId||null,p_final_exam_id:examId,p_prompt:row.prompt.value.trim(),p_question_type:row.type,p_options:opts,p_points:Number(row.points.value)||1,p_correct_answer:correct,p_explanation:null});
     if(saved.error)throw saved.error;
