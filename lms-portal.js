@@ -756,6 +756,9 @@ async function renderStudent(root){
  #ifpaspLmsStudent .lms-student-home{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:8px 0 24px}
  #ifpaspLmsStudent .lms-student-option{min-height:138px;padding:20px;text-align:left;border:1px solid #e0e7ef;border-radius:14px;background:#fff;cursor:pointer;box-shadow:0 8px 22px rgba(16,44,77,.06);transition:transform .18s,box-shadow .18s}
  #ifpaspLmsStudent .lms-student-option:hover{transform:translateY(-2px);box-shadow:0 13px 28px rgba(16,44,77,.11)}
+ body.ifpasp-portal-only #dashboard #ifpaspLmsStudent .lms-student-option{background:#fff!important;color:#173d60!important;border:1px solid #e0e7ef!important;padding:20px!important;text-align:left!important;min-height:138px!important}
+ body.ifpasp-portal-only #dashboard #ifpaspLmsStudent .lms-student-option .student-icon{background:#edf2f7!important;color:#173d60!important}
+
  #ifpaspLmsStudent .lms-student-option .student-icon{display:grid;place-items:center;width:42px;height:42px;margin-bottom:13px;border-radius:12px;background:#edf2f7;color:#173d60;font-size:21px}
  #ifpaspLmsStudent .lms-student-option strong{display:block;color:#153653;font:600 17px Georgia,serif}
  #ifpaspLmsStudent .lms-student-option small{display:block;margin-top:6px;color:#718198;line-height:1.45;font-size:12px}
