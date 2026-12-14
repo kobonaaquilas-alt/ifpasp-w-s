@@ -82,6 +82,10 @@ try {
   assert(lmsSource.includes("assessment_formats") && lmsSource.includes("Sujet en PDF ou image") && lmsSource.includes("QCM — une seule bonne réponse") && lmsSource.includes("QCM — plusieurs bonnes réponses") && lmsSource.includes("Vrai / Faux") && lmsSource.includes("Questions à réponses rédigées"), "Le configurateur multi-formats des examens est incomplet");
   assert(lmsSource.includes("Créer et enregistrer tout l’examen") && lmsSource.includes("Enregistrer les modifications") && lmsSource.includes("admin_upsert_final_question"), "La configuration complète des questions sur une seule page ou sa modification est absente");
   assert(lmsSource.includes("const groups=new Map()") && lmsSource.includes("const studentsMap") && lmsSource.includes("entry.items.length+' copie(s)'") && lmsSource.includes("studentDetails"), "Les copies rendues ne sont pas regroupées par filière puis par étudiant avec compteur");
+  assert(["Mon profil","Ma vie scolaire","Mes matières","Mes examens","Réclamations"].every(label => lmsSource.includes(label)), "Le menu étudiant ne présente pas exactement les cinq espaces demandés");
+  assert(lmsSource.includes("lms-student-home") && lmsSource.includes("lms-student-section") && lmsSource.includes("showHome"), "La navigation étudiante par écran et le retour aux options sont absents");
+  assert(lmsSource.includes("template_image_path") && lmsSource.includes("accept:'image/png,image/jpeg,.png,.jpg,.jpeg'") && lmsSource.includes("transcript-template/model-image."), "Le modèle de relevé image téléversable par l’administration est absent");
+  assert(lmsSource.includes("pdf.addImage(dataUrl") && lmsSource.includes("createSignedUrl(templatePath"), "Le modèle image n'est pas intégré au relevé PDF de l'étudiant");
 
 
   // Le test d'authentification dépend de la disponibilité de Supabase ;
