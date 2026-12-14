@@ -239,33 +239,6 @@ const recoveryMode=recoveryParams.has("recovery")||recoveryParams.has("code")||r
 function isolateRecoveryPage(target){if(!recoveryMode||!target)return;let node=target;while(node&&node!==document.body){const parent=node.parentElement;if(!parent)break;Array.from(parent.children).forEach(sibling=>{if(sibling!==node){sibling.hidden=true;sibling.setAttribute("data-ifpasp-recovery-hidden","1");}});node=parent;}target.hidden=false;target.classList.remove("hidden");document.body.classList.add("ifpasp-recovery-only");}
 async function ensureRecoverySession(c){let {data:{session}}=await c.auth.getSession();if(session)return session;const code=recoveryParams.get("code");if(code){const {data,error}=await c.auth.exchangeCodeForSession(code);if(error)throw error;if(data.session)return data.session;}const access_token=recoveryHash.get("access_token"),refresh_token=recoveryHash.get("refresh_token");if(access_token&&refresh_token){const {data,error}=await c.auth.setSession({access_token,refresh_token});if(error)throw error;if(data.session)return data.session;}throw Error("Lien de récupération invalide ou expiré. Demandez un nouveau lien.");}
 
-function activityDate(value){
- if(!value)return "Date et heure à préciser";
- const d=new Date(value);
- return Number.isNaN(d.getTime())?String(value):d.toLocaleString("fr-FR",{dateStyle:"long",timeStyle:"short"});
-}
-function renderAcademicList(view,id,title,items,type,isAdmin,error){
- if(!view)return;
- let panel=document.getElementById(id);
- if(!panel){panel=document.createElement("section");panel.id=id;panel.style.cssText="margin:26px 0;padding:22px;background:#fff;border:1px solid #e1e7ef;border-radius:10px";view.appendChild(panel);}
- panel.replaceChildren();
- const heading=document.createElement("h3");heading.textContent=title;heading.style.cssText="font:600 22px Georgia,serif;color:#173653;margin:0 0 16px";panel.appendChild(heading);
- if(error){const p=document.createElement("p");p.textContent="Impossible de charger ces informations : "+error;panel.appendChild(p);return;}
- if(!items?.length){const p=document.createElement("p");p.textContent=type==="course"?"Aucun cours n’est programmé pour le moment.":"Aucun examen n’est programmé pour le moment.";p.style.cssText="margin:0;padding:14px;background:#f6f8fb;color:#64748b";panel.appendChild(p);return;}
- const list=document.createElement("div");list.style.cssText="display:grid;gap:12px";
- items.forEach(item=>{
-  const card=document.createElement("article");card.style.cssText="padding:16px;border:1px solid #e6ebf1;background:#fbfcfe;border-left:3px solid #b99b5b";
-  const name=document.createElement("h4");name.textContent=item.title|| (type==="course"?"Cours sans titre":"Examen sans titre");name.style.cssText="margin:0 0 7px;color:#163653;font-size:16px";
-  const meta=document.createElement("p");meta.textContent="Programmé le "+activityDate(item.scheduled_at)+(item.filiere?" · "+item.filiere:"")+(item.study_level?" · "+item.study_level:"");meta.style.cssText="margin:0 0 8px;color:#64748b;font-size:13px";
-  card.append(name,meta);
-  if(type==="exam"&&item.duration_minutes){const d=document.createElement("p");d.textContent="Durée : "+item.duration_minutes+" minutes";d.style.cssText="margin:0 0 8px;color:#475569;font-size:13px";card.appendChild(d);}
-  if(item.description||item.instructions){const desc=document.createElement("p");desc.textContent=item.description||item.instructions;desc.style.cssText="margin:0 0 8px;color:#475569;font-size:13px;white-space:pre-wrap";card.appendChild(desc);}
-  if(type==="course"&&item.meeting_url){const link=document.createElement("a");link.href=item.meeting_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Accéder au cours en ligne →";link.style.cssText="display:inline-block;margin-top:5px;color:#174a83;font-weight:700";card.appendChild(link);}
-  if(isAdmin){const status=document.createElement("p");status.textContent=item.is_published?"Publié aux étudiants":"Brouillon — non publié";status.style.cssText="margin:9px 0 0;color:"+(item.is_published?"#087b68":"#9a6700")+";font-size:12px;font-weight:700";card.appendChild(status);}
-  list.appendChild(card);
- });
- panel.appendChild(list);
-}
 async function loadAcademicActivities(c,profile,isAdmin){
  const legacyIds=isAdmin?["ifpaspAdminCourses","ifpaspAdminExams"]:["ifpaspStudentCourses","ifpaspStudentExams","ifpaspStudentProfile"];
  legacyIds.forEach(id=>document.getElementById(id)?.remove());
@@ -275,7 +248,7 @@ async function loadAcademicActivities(c,profile,isAdmin){
 
 async function dashboard(user){try{const c=await client();const {data,error}=await c.from("profiles").select("email,role,last_name,first_names,filiere,parcours,study_level,enrollment_status").eq("id",user.id).maybeSingle();if(error)throw error;const p=data||{};const metadata=user.user_metadata||{};box?.classList.add("hidden");const legacyPortalIds=["courseForm","examForm","ifpaspAdminCourses","ifpaspAdminExams","ifpaspStudentCourses","ifpaspStudentExams"];legacyPortalIds.forEach(id=>{const n=$(id);if(n&&!n.hidden){n.hidden=true;if(n.tagName==="FORM"&&n.previousElementSibling&&!n.previousElementSibling.hidden)n.previousElementSibling.hidden=true;}});$("dashboard")?.classList.remove("hidden");document.body.classList.add("ifpasp-portal-only");window.__ifpaspHidden=[];let portalNode=$("espace");while(portalNode&&portalNode!==document.body){const portalParent=portalNode.parentElement;if(!portalParent)break;Array.from(portalParent.children).forEach(child=>{if(child!==portalNode){window.__ifpaspHidden.push([child,child.hidden]);child.hidden=true;}});portalNode=portalParent;}setText("welcomeName","Bienvenue, "+([p.first_names,p.last_name].filter(Boolean).join(" ")||user.email));setText("welcomeEmail",user.email||"");const admin=p.role==="admin";$("adminView")?.classList.toggle("hidden",!admin);$("studentView")?.classList.toggle("hidden",admin);setText("studentFiliere",p.filiere||"À compléter");setText("studentTrack",p.parcours||"À compléter");setText("studentLevel",p.study_level||"À compléter");setText("studentStatus",p.enrollment_status==="validated"?"Inscription validée":"Dossier enregistré — en attente de vérification");
 await loadAcademicActivities(c,p,admin);addPortalVisual($("adminView"),"admin");addPortalVisual($("studentView"),"student");
-if(!admin){const studentView=$("studentView");studentView?.querySelectorAll("#ifpaspStudentProfile,#ifpaspStudentCourses,#ifpaspStudentExams,.ifpasp-visual-hero,.ifpasp-quick-grid,.extra-tiles").forEach(el=>el.remove());}
+if(!admin){const studentView=$("studentView"),studentRoot=$("ifpaspLmsStudent");studentView?.querySelectorAll("#ifpaspStudentProfile,#ifpaspStudentCourses,#ifpaspStudentExams,.ifpasp-visual-hero,.ifpasp-quick-grid,.extra-tiles").forEach(el=>el.remove());if(studentView)studentView.replaceChildren(...(studentRoot?[studentRoot]:[]));}
 $("espace")?.scrollIntoView({behavior:"smooth",block:"start"});}catch(error){restorePublicPortal();throw error;}}
 function restorePublicPortal(){dash?.classList.add("hidden");(window.__ifpaspHidden||[]).forEach(entry=>{const [el,wasHidden]=entry||[];if(el)el.hidden=!!wasHidden;});window.__ifpaspHidden=[];document.body.classList.remove("ifpasp-portal-only");box?.classList.remove("hidden");}
 loginForm?.addEventListener("submit",async e=>{e.preventDefault();e.stopPropagation();const btn=loginForm.querySelector('[type=submit]');if(btn)btn.disabled=true;say("Connexion en cours…");try{const c=await client();const {data,error}=await c.auth.signInWithPassword({email:$("loginEmail")?.value.trim(),password:$("loginPassword")?.value});if(error)throw error;if(!data?.user)throw Error("Connexion non confirmée. Réessayez.");await dashboard(data.user);}catch(err){restorePublicPortal();const message=String(err.message||"").toLowerCase();say(message.includes("email not confirmed")||message.includes("email_not_confirmed")?"Votre adresse e-mail n’est pas encore vérifiée. Cliquez sur « Renvoyer l’e-mail de vérification » puis ouvrez le lien reçu.":(message.includes("invalid login credentials")?"Identifiants incorrects. Vérifiez votre e-mail et votre mot de passe, ou utilisez « Mot de passe oublié ».":(err.message||"Connexion impossible. Vérifiez vos identifiants.")),true);}finally{if(btn)btn.disabled=false;}});
