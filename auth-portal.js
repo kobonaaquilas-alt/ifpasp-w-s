@@ -71,44 +71,13 @@ body.ifpasp-portal-only #dashboard #studentView>p{display:block}
 @media(max-width:560px){body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{min-height:205px;padding:20px}.ifpasp-quick-grid{gap:10px!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card{min-height:110px;padding:14px}}
 `;
 function addPortalVisual(view,kind){
- if(!view)return;
- const admin=kind==="admin";
- if(!admin){view.querySelectorAll(".ifpasp-visual-hero,.ifpasp-quick-grid,#ifpaspStudentProfile,#ifpaspStudentCourses,#ifpaspStudentExams").forEach(el=>el.remove());return;}
- if(view.querySelector(".ifpasp-visual-hero"))return;
+ if(!view||kind!=="admin"||view.querySelector(".ifpasp-visual-hero"))return;
  const hero=document.createElement("div");hero.className="ifpasp-visual-hero";
- const img=document.createElement("img");img.alt=admin?"Équipe en réunion pédagogique":"Étudiants sur un campus universitaire";img.loading="lazy";
- img.src=admin?"https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1500&q=85":"https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1500&q=85";
+ const img=document.createElement("img");img.alt="Équipe en réunion pédagogique";img.loading="lazy";
+ img.src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1500&q=85";
  const copy=document.createElement("div");copy.className="ifpasp-hero-copy";
- copy.innerHTML=admin?'<span class="ifpasp-hero-kicker">IFPASP-W · ESPACE DE GESTION</span><h2>Le pilotage académique, en un seul espace.</h2><p>Suivez les dossiers, organisez les enseignements et coordonnez les activités pédagogiques de l’Institut.</p>':'<span class="ifpasp-hero-kicker">IFPASP-W · ESPACE ÉTUDIANT</span><h2>Votre parcours. Vos objectifs. Votre avenir.</h2><p>Retrouvez les informations de votre dossier et accédez à vos activités pédagogiques depuis votre espace personnel.</p>';
+ copy.innerHTML='<span class="ifpasp-hero-kicker">IFPASP-W · ESPACE DE GESTION</span><h2>Le pilotage académique, en un seul espace.</h2><p>Suivez les dossiers, organisez les enseignements et coordonnez les activités pédagogiques de l’Institut.</p>';
  hero.append(img,copy);view.insertBefore(hero,view.firstChild);
- const cards=document.createElement("div");cards.className="ifpasp-quick-grid";
- const entries=admin?[]:[
-  ["user","Mon dossier","Consulter les informations de votre inscription","Bienvenue"],
-  ["book","Mes matières","Retrouver les matières à composer","Matières à composer"],
-  ["play","Cours en ligne","Accéder aux cours programmés","Cours en ligne"],
-  ["check","Examens","Retrouver les évaluations disponibles","Examens en ligne"]
- ];
- const iconPaths={
-  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
-  book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/><path d="M8 7h8M8 11h7"/>',
-  play:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/>',
-  check:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3V1m8 2V1M8 11h8M8 15l2 2 5-5"/>',
-  user:'<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>'
- };
- const iconSvg=name=>'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(iconPaths[name]||iconPaths.book)+'</g></svg>';
- if(entries.length){
-  entries.forEach(([icon,title,desc,target])=>{
-   const card=document.createElement("button");card.type="button";card.className="ifpasp-quick-card";
-   card.innerHTML='<span class="ifpasp-quick-icon">'+iconSvg(icon)+'</span><strong>'+title+'</strong><small>'+desc+'</small>';
-   card.addEventListener("click",()=>{
-    const headings=Array.from(view.querySelectorAll("h2,h3,h4,strong"));
-    const found=headings.find(el=>(el.textContent||"").trim().toLowerCase().includes(target.toLowerCase()));
-    (found||view).scrollIntoView({behavior:"auto",block:"start"});
-   });
-   cards.appendChild(card);
-  });
-  hero.insertAdjacentElement("afterend",cards);
- }
 }
 
 
