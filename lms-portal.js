@@ -126,11 +126,22 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  async function transcriptTemplateManager(host){
   host.replaceChildren();
   const id='00000000-0000-4000-8000-000000000001';
-  const current=await db.from('transcript_templates').select('*').eq('id',id).maybeSingle();if(current.error)throw current.error;
-  const form=node('form',{class:'lms-panel lms-grid'}),template=area('Modèle du relevé — texte et variables disponibles');
-  template.value=current.data?.template_html||'INSTITUT DE FORMATION PROFESSIONNELLE EN ARTS ET SCIENCES PLURIDISCIPLINAIRES — IFPASP-W\nRELEVÉ PROVISOIRE DE NOTES\n{{student_name}}\nFilière : {{filiere}}\nAnnée académique : {{academic_year}}\n{{subjects_table}}\nDocument provisoire généré automatiquement par l’IFPASP-W.';
-  form.append(node('p',{class:'lms-intro',text:'Personnalisez l’en-tête et le pied de page du relevé. Les matières, semestres, notes et résultats seront insérés automatiquement.'}),field('Contenu du modèle',template,true),node('p',{class:'lms-small',text:'Variables : {{student_name}}, {{filiere}}, {{academic_year}}, {{subjects_table}}.'}));
-  form.append(button('Enregistrer le modèle',async()=>{const r=await db.from('transcript_templates').upsert({id,template_html:template.value,updated_by:(await db.auth.getUser()).data.user.id,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error)message(form,r.error.message,true);else message(form,'Modèle du relevé enregistré.');},'primary'));
+  const current=await db.from('transcript_templates').select('template_image_path').eq('id',id).maybeSingle();if(current.error)throw current.error;
+  const form=node('form',{class:'lms-panel'}),upload=node('input',{type:'file',accept:'image/png,image/jpeg,.png,.jpg,.jpeg'}),preview=node('div',{class:'lms-card'});
+  if(current.data?.template_image_path){const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(current.data.template_image_path,3600);if(!signed.error)preview.append(node('img',{src:signed.data.signedUrl,alt:'Modèle actuel du relevé',style:'display:block;width:100%;max-height:620px;object-fit:contain;border:1px solid #dce4ed;border-radius:8px'}));}
+  else preview.append(note('Aucun modèle image n’est encore enregistré.'));
+  form.append(node('h4',{text:'Modèle image du relevé provisoire'}),node('p',{class:'lms-intro',text:'Téléversez une image PNG ou JPG du modèle officiel. Elle servira de fond au relevé PDF de chaque étudiant ; les informations scolaires et les notes seront ajoutées automatiquement.'}),field('Choisir l’image du modèle (PNG ou JPG)',upload,true),preview);
+  form.append(button('Enregistrer le modèle image',async()=>{
+   const file=upload.files?.[0];if(!file)return message(form,'Sélectionnez d’abord une image du modèle.',true);
+   if(!['image/png','image/jpeg'].includes(file.type))return message(form,'Format accepté : PNG ou JPG uniquement.',true);
+   if(file.size>10*1024*1024)return message(form,'L’image dépasse la limite de 10 Mo.',true);
+   const user=await db.auth.getUser();if(user.error||!user.data.user)throw Error('Session administrateur introuvable.');
+   const path='transcript-template/model-image.'+(file.type==='image/png'?'png':'jpg');
+   const uploaded=await db.storage.from('ifpasp-student-work').upload(path,file,{contentType:file.type,upsert:true});if(uploaded.error)return message(form,uploaded.error.message,true);
+   const saved=await db.from('transcript_templates').upsert({id,template_image_path:path,updated_by:user.data.user.id,updated_at:new Date().toISOString()},{onConflict:'id'});if(saved.error)return message(form,saved.error.message,true);
+   message(form,'Modèle image enregistré. Il sera utilisé pour les prochains relevés.');
+   const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(path,3600);if(!signed.error)preview.replaceChildren(node('img',{src:signed.data.signedUrl,alt:'Modèle du relevé enregistré',style:'display:block;width:100%;max-height:620px;object-fit:contain;border:1px solid #dce4ed;border-radius:8px'}));
+  },'primary'));
   host.append(form);
  }
  async function submissionQueue(host,kind){
@@ -642,14 +653,26 @@ async function downloadTranscript(records,student,semesterCount){
  const {data:{user},error}=await db.auth.getUser();if(error||!user)throw Error('Session étudiant introuvable.');
  const pr=await db.from('profiles').select('last_name,first_names,academic_year,filiere').eq('id',user.id).maybeSingle();if(pr.error)throw pr.error;
  const name=[pr.data?.first_names,pr.data?.last_name].filter(Boolean).join(' ').trim()||user.email||'Étudiant';
- const templateResult=await db.from('transcript_templates').select('template_html').eq('id','00000000-0000-4000-8000-000000000001').maybeSingle();if(templateResult.error)throw templateResult.error;
- const template=templateResult.data?.template_html||'INSTITUT DE FORMATION PROFESSIONNELLE EN ARTS ET SCIENCES PLURIDISCIPLINAIRES — IFPASP-W\nRELEVÉ PROVISOIRE DE NOTES\n{{student_name}}\nFilière : {{filiere}}\nAnnée académique : {{academic_year}}\n{{subjects_table}}\nDocument provisoire généré automatiquement par l’IFPASP-W.';
- const lines=template.replaceAll('{{student_name}}',name).replaceAll('{{filiere}}',pr.data?.filiere||'—').replaceAll('{{academic_year}}',pr.data?.academic_year||'—').split('\n');
+ const templateResult=await db.from('transcript_templates').select('template_image_path').eq('id','00000000-0000-4000-8000-000000000001').maybeSingle();if(templateResult.error)throw templateResult.error;
+ const templatePath=templateResult.data?.template_image_path||null;
  const pdf= new (await loadPdfLibrary())({orientation:'portrait',unit:'mm',format:'a4'}),w=210;
  let y=18;
+ if(templatePath){
+  const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(templatePath,3600);if(signed.error)throw signed.error;
+  const response=await fetch(signed.data.signedUrl);if(!response.ok)throw Error('Impossible de charger le modèle image du relevé.');
+  const blob=await response.blob();
+  const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Lecture du modèle image impossible.'));reader.readAsDataURL(blob);});
+  pdf.addImage(dataUrl,templatePath.toLowerCase().endsWith('.png')?'PNG':'JPEG',0,0,210,297);
+  y=78;pdf.setFont('times','bold');pdf.setFontSize(14);pdf.setTextColor(20,55,87);pdf.text('RELEVÉ PROVISOIRE DE NOTES',w/2,y,{align:'center'});y+=9;
+  pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text(name,w/2,y,{align:'center'});y+=5;
+  pdf.text('Filière : '+(pr.data?.filiere||'—')+'  ·  Année académique : '+(pr.data?.academic_year||'—'),w/2,y,{align:'center'});y+=8;
+ }else{
+  const lines=['INSTITUT DE FORMATION PROFESSIONNELLE EN ARTS ET SCIENCES PLURIDISCIPLINAIRES — IFPASP-W','RELEVÉ PROVISOIRE DE NOTES',name,'Filière : '+(pr.data?.filiere||'—'),'Année académique : '+(pr.data?.academic_year||'—')];
  pdf.setFont('times','bold');pdf.setFontSize(13);pdf.setTextColor(20,55,87);
  for(const line of lines){if(line.includes('{{subjects_table}}'))break;const clean=line.replace(/<[^>]*>/g,'').trim();if(!clean)continue;const wrapped=pdf.splitTextToSize(clean,180);pdf.text(wrapped,w/2,y,{align:'center'});y+=wrapped.length*6+2;}
- y+=4;pdf.setFont('helvetica','bold');pdf.setFontSize(9);pdf.setTextColor(20,55,87);
+ y+=4;
+ }
+pdf.setFont('helvetica','bold');pdf.setFontSize(9);pdf.setTextColor(20,55,87);
  pdf.text('SEMESTRE',15,y);pdf.text('MATIÈRE',43,y);pdf.text('NOTE /20',145,y,{align:'center'});pdf.text('RÉSULTAT',180,y,{align:'center'});
  y+=3;pdf.setDrawColor(150,165,180);pdf.line(14,y,196,y);y+=6;
  for(let sem=1;sem<=semesterCount;sem++){
@@ -665,11 +688,9 @@ async function downloadTranscript(records,student,semesterCount){
    y+=height+2;pdf.setDrawColor(225,230,235);pdf.line(14,y-1,196,y-1);
   }
  }
- const footerIndex=lines.findIndex(x=>x.includes('{{subjects_table}}'));
- const footer=footerIndex>=0?lines.slice(footerIndex+1).filter(Boolean):[];
  if(y>270){pdf.addPage();y=18;}else y+=8;
  pdf.setFont('helvetica','italic');pdf.setFontSize(8);pdf.setTextColor(90,100,110);
- for(const line of footer){const clean=line.replace(/<[^>]*>/g,'').trim();const wrapped=pdf.splitTextToSize(clean,180);pdf.text(wrapped,15,y);y+=wrapped.length*4+2;}
+ pdf.text('Document provisoire généré automatiquement par l’IFPASP-W.',15,Math.min(y,278));
  pdf.setFontSize(7);pdf.text('Relevé provisoire · Généré le '+new Date().toLocaleDateString('fr-FR'),15,287);
  pdf.save('Releve-provisoire-IFPASP-W-'+name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf');
 }
@@ -722,6 +743,53 @@ async function uploadAdminPaper(file,ownerId){
  if(error)throw error;return path;
 }
 async function renderStudent(root){
+ root.replaceChildren();
+ const nav=node('div',{class:'lms-student-home'}),sections=node('div',{class:'lms-student-sections'}),pages=new Map();
+ const definitions=[
+  {id:'profile',icon:'♙',title:'Mon profil',desc:'Mes informations personnelles et scolaires.'},
+  {id:'school',icon:'▤',title:'Ma vie scolaire',desc:'Mon parcours, ma progression et mon diplôme.'},
+  {id:'subjects',icon:'▦',title:'Mes matières',desc:'Mes matières et mes résultats par semestre.'},
+  {id:'exams',icon:'▣',title:'Mes examens',desc:'Mes examens programmés et mes compositions.'},
+  {id:'claims',icon:'✉',title:'Réclamations',desc:'Envoyer une demande et suivre son traitement.'}
+ ];
+ const style=node('style');style.textContent=`
+ #ifpaspLmsStudent .lms-student-home{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:8px 0 24px}
+ #ifpaspLmsStudent .lms-student-option{min-height:138px;padding:20px;text-align:left;border:1px solid #e0e7ef;border-radius:14px;background:#fff;cursor:pointer;box-shadow:0 8px 22px rgba(16,44,77,.06);transition:transform .18s,box-shadow .18s}
+ #ifpaspLmsStudent .lms-student-option:hover{transform:translateY(-2px);box-shadow:0 13px 28px rgba(16,44,77,.11)}
+ #ifpaspLmsStudent .lms-student-option .student-icon{display:grid;place-items:center;width:42px;height:42px;margin-bottom:13px;border-radius:12px;background:#edf2f7;color:#173d60;font-size:21px}
+ #ifpaspLmsStudent .lms-student-option strong{display:block;color:#153653;font:600 17px Georgia,serif}
+ #ifpaspLmsStudent .lms-student-option small{display:block;margin-top:6px;color:#718198;line-height:1.45;font-size:12px}
+ #ifpaspLmsStudent .lms-student-section{border:1px solid #e2e8ef;background:#fff;border-radius:14px;padding:clamp(14px,2.5vw,24px);box-shadow:0 10px 26px rgba(16,44,77,.05)}
+ #ifpaspLmsStudent .lms-student-section-head{display:flex;align-items:center;gap:13px;padding-bottom:15px;margin-bottom:18px;border-bottom:1px solid #e8edf2}
+ #ifpaspLmsStudent .lms-student-section-head h3{margin:0;font:500 24px Georgia,serif;color:#153653}
+ @media(max-width:520px){#ifpaspLmsStudent .lms-student-home{grid-template-columns:1fr 1fr;gap:9px}#ifpaspLmsStudent .lms-student-option{padding:14px;min-height:125px}#ifpaspLmsStudent .lms-student-option strong{font-size:15px}#ifpaspLmsStudent .lms-student-option small{font-size:11px}}
+ `;
+ root.append(style,nav,sections);
+ const showHome=()=>{sections.replaceChildren();nav.hidden=false;jumpTo(root);};
+ const openPage=id=>{nav.hidden=true;sections.replaceChildren();const def=definitions.find(x=>x.id===id),page=pages.get(id)||node('div');const section=node('section',{class:'lms-student-section'});section.append(node('div',{class:'lms-student-section-head'},[button('← Options',showHome,'secondary'),node('h3',{text:def.title})]),page);sections.append(section);jumpTo(section);};
+ definitions.forEach(def=>nav.append(node('button',{type:'button',class:'lms-student-option',onclick:()=>openPage(def.id)},[node('span',{class:'student-icon',text:def.icon}),node('strong',{text:def.title}),node('small',{text:def.desc})])));
+ const staging=node('div');await renderStudentContent(staging);
+ const profilePage=node('div'),schoolPage=node('div'),subjectsPage=node('div'),examsPage=node('div'),claimsPage=node('div');
+ const me=await db.auth.getUser(),user=me.data?.user;
+ const pr=user?await db.from('profiles').select('last_name,first_names,email,filiere,parcours,study_level,enrollment_status,academic_year').eq('id',user.id).maybeSingle():{data:null};if(pr.error)throw pr.error;
+ const p=pr.data||{},profileGrid=node('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px'});
+ [['Nom et prénoms',[p.first_names,p.last_name].filter(Boolean).join(' ')||'—'],['Adresse e-mail',p.email||user?.email||'—'],['Filière',p.filiere||'—'],['Parcours',p.parcours||'—'],['Niveau d’étude',p.study_level||'—'],['Année académique',p.academic_year||'—'],['Statut du dossier',p.enrollment_status==='validated'?'Inscription validée':p.enrollment_status==='pending'?'En attente de validation':p.enrollment_status||'—']].forEach(([label,value])=>profileGrid.append(node('div',{class:'lms-card',style:'margin:0'},[node('span',{class:'lms-small',text:label}),node('strong',{text:String(value),style:'display:block;color:#1c3e5d;margin-top:5px;overflow-wrap:anywhere'})])));
+ profilePage.append(profileGrid);
+ for(const item of [...staging.children]){
+  if(item.classList?.contains('lms-panel')&&item.querySelector('h3')?.textContent?.includes('Cursus scolaire')){
+   const children=[...item.children],sems=children.filter(x=>x.matches?.('section.lms-card')&&x.querySelector('h4')?.textContent?.startsWith('Semestre '));
+   sems.forEach(x=>subjectsPage.append(x));children.filter(x=>!sems.includes(x)).forEach(x=>schoolPage.append(x));
+  }else if(item.tagName==='DETAILS'&&item.querySelector('summary')?.textContent?.toLowerCase().includes('réclamations'))claimsPage.append(item);
+  else if(item.classList?.contains('lms-panel')&&item.querySelector('h3')?.textContent?.includes('Examens programmés'))examsPage.append(item);
+  else if(item.textContent?.toLowerCase().includes('examen')&&!item.classList?.contains('lms-card'))examsPage.append(item);
+  else schoolPage.append(item);
+ }
+ if(!subjectsPage.childNodes.length)subjectsPage.append(note('Aucune matière n’est encore programmée pour votre profil.'));
+ if(!examsPage.childNodes.length)examsPage.append(note('Aucun examen n’est actuellement programmé pour votre profil.'));
+ if(!claimsPage.childNodes.length)claimsPage.append(note('Aucune réclamation enregistrée.'));
+ pages.set('profile',profilePage);pages.set('school',schoolPage);pages.set('subjects',subjectsPage);pages.set('exams',examsPage);pages.set('claims',claimsPage);
+}
+async function renderStudentContent(root){
  const me=await db.auth.getUser(),user=me.data?.user;
  const profile=user?await db.from('profiles').select('filiere,parcours,study_level,enrollment_status,academic_year,last_name,first_names').eq('id',user.id).maybeSingle():{data:null};
  const student=profile.data;
