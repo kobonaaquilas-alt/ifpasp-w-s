@@ -71,8 +71,10 @@ body.ifpasp-portal-only #dashboard #studentView>p{display:block}
 @media(max-width:560px){body.ifpasp-portal-only #dashboard .ifpasp-visual-hero{min-height:205px;padding:20px}.ifpasp-quick-grid{gap:10px!important}body.ifpasp-portal-only #dashboard .ifpasp-quick-card{min-height:110px;padding:14px}}
 `;
 function addPortalVisual(view,kind){
- if(!view||view.querySelector(".ifpasp-visual-hero"))return;
+ if(!view)return;
  const admin=kind==="admin";
+ if(!admin){view.querySelectorAll(".ifpasp-visual-hero,.ifpasp-quick-grid,#ifpaspStudentProfile,#ifpaspStudentCourses,#ifpaspStudentExams").forEach(el=>el.remove());return;}
+ if(view.querySelector(".ifpasp-visual-hero"))return;
  const hero=document.createElement("div");hero.className="ifpasp-visual-hero";
  const img=document.createElement("img");img.alt=admin?"Équipe en réunion pédagogique":"Étudiants sur un campus universitaire";img.loading="lazy";
  img.src=admin?"https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1500&q=85":"https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1500&q=85";
@@ -265,32 +267,16 @@ function renderAcademicList(view,id,title,items,type,isAdmin,error){
  panel.appendChild(list);
 }
 async function loadAcademicActivities(c,profile,isAdmin){
- const studentView=$("studentView"),adminView=$("adminView"),view=isAdmin?adminView:studentView;
- if(isAdmin){
-  ["ifpaspAdminCourses","ifpaspAdminExams"].forEach(id=>document.getElementById(id)?.remove());
-  return;
- }
- studentView?.querySelector(".extra-tiles")?.remove();
- const [courses,exams]=await Promise.all([
-  c.from("online_courses").select("id,title,filiere,study_level,scheduled_at,meeting_url,description,is_published").order("scheduled_at",{ascending:true}),
-  c.from("online_exams").select("id,title,filiere,study_level,scheduled_at,duration_minutes,instructions,is_published").order("scheduled_at",{ascending:true})
- ]);
- renderAcademicList(view,isAdmin?"ifpaspAdminCourses":"ifpaspStudentCourses",isAdmin?"Cours programmés":"Mes cours en ligne",courses.data||[],"course",isAdmin,courses.error?.message);
- renderAcademicList(view,isAdmin?"ifpaspAdminExams":"ifpaspStudentExams",isAdmin?"Examens programmés":"Mes examens",exams.data||[],"exam",isAdmin,exams.error?.message);
+ const legacyIds=isAdmin?["ifpaspAdminCourses","ifpaspAdminExams"]:["ifpaspStudentCourses","ifpaspStudentExams","ifpaspStudentProfile"];
+ legacyIds.forEach(id=>document.getElementById(id)?.remove());
+ if(!isAdmin)return;
 }
 
+
 async function dashboard(user){try{const c=await client();const {data,error}=await c.from("profiles").select("email,role,last_name,first_names,filiere,parcours,study_level,enrollment_status").eq("id",user.id).maybeSingle();if(error)throw error;const p=data||{};const metadata=user.user_metadata||{};box?.classList.add("hidden");const legacyPortalIds=["courseForm","examForm","ifpaspAdminCourses","ifpaspAdminExams","ifpaspStudentCourses","ifpaspStudentExams"];legacyPortalIds.forEach(id=>{const n=$(id);if(n&&!n.hidden){n.hidden=true;if(n.tagName==="FORM"&&n.previousElementSibling&&!n.previousElementSibling.hidden)n.previousElementSibling.hidden=true;}});$("dashboard")?.classList.remove("hidden");document.body.classList.add("ifpasp-portal-only");window.__ifpaspHidden=[];let portalNode=$("espace");while(portalNode&&portalNode!==document.body){const portalParent=portalNode.parentElement;if(!portalParent)break;Array.from(portalParent.children).forEach(child=>{if(child!==portalNode){window.__ifpaspHidden.push([child,child.hidden]);child.hidden=true;}});portalNode=portalParent;}setText("welcomeName","Bienvenue, "+([p.first_names,p.last_name].filter(Boolean).join(" ")||user.email));setText("welcomeEmail",user.email||"");const admin=p.role==="admin";$("adminView")?.classList.toggle("hidden",!admin);$("studentView")?.classList.toggle("hidden",admin);setText("studentFiliere",p.filiere||"À compléter");setText("studentTrack",p.parcours||"À compléter");setText("studentLevel",p.study_level||"À compléter");setText("studentStatus",p.enrollment_status==="validated"?"Inscription validée":"Dossier enregistré — en attente de vérification");
-const application=metadata.student_application||{};
-let profile=document.getElementById("ifpaspStudentProfile");
-if(!profile){profile=document.createElement("section");profile.id="ifpaspStudentProfile";profile.style.cssText="grid-column:1/-1;margin-top:18px;padding:22px;background:#fff;border:1px solid #e3e9f0;border-radius:12px";$("studentView")?.appendChild(profile);}
-const profileLabels={identite:"Nom complet",sexe:"Sexe",naissance:"Date de naissance",lieu_naissance:"Lieu de naissance",nationalite:"Nationalité",matrimoniale:"Situation matrimoniale",adresse:"Adresse",telephone:"Téléphone",email:"E-mail",urgence:"Personne à contacter en cas d’urgence",tel_urgence:"Téléphone d’urgence",diplome:"Dernier diplôme",annee_diplome:"Année d’obtention",etablissement:"Établissement",profession:"Profession",employeur:"Employeur",situation:"Situation actuelle",domaine:"Domaine de formation",module:"Module choisi",specialite:"Spécialité",objectif:"Objectif professionnel",format:"Format",modalite:"Modalité",horaire:"Horaire",carte:"Module à la carte",duree_carte:"Durée souhaitée",heures_carte:"Nombre d’heures"};
-profile.replaceChildren();
-const profileTitle=document.createElement("h2");profileTitle.textContent="Profil de l’étudiant";profile.appendChild(profileTitle);
-const profileGrid=document.createElement("div");profileGrid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px";
-Object.entries(profileLabels).forEach(([key,label])=>{const value=application[key];if(!value)return;const item=document.createElement("div");item.style.cssText="padding:13px;background:#f6f8fb;border:1px solid #e8edf3;border-radius:8px";const heading=document.createElement("strong");heading.textContent=label;heading.style.cssText="display:block;font-size:11px;color:#6b7b90;text-transform:uppercase;margin-bottom:6px";const content=document.createElement("div");content.textContent=String(value);content.style.cssText="color:#173653;overflow-wrap:anywhere";item.append(heading,content);profileGrid.appendChild(item);});
-profile.appendChild(profileGrid);
-if(!Object.keys(application).length){const empty=document.createElement("p");empty.textContent="Vos renseignements détaillés apparaîtront ici après votre inscription.";profile.appendChild(empty);}
-await loadAcademicActivities(c,p,admin);addPortalVisual($("adminView"),"admin");addPortalVisual($("studentView"),"student");$("espace")?.scrollIntoView({behavior:"smooth",block:"start"});}catch(error){restorePublicPortal();throw error;}}
+await loadAcademicActivities(c,p,admin);addPortalVisual($("adminView"),"admin");addPortalVisual($("studentView"),"student");
+if(!admin){const studentView=$("studentView");studentView?.querySelectorAll("#ifpaspStudentProfile,#ifpaspStudentCourses,#ifpaspStudentExams,.ifpasp-visual-hero,.ifpasp-quick-grid,.extra-tiles").forEach(el=>el.remove());}
+$("espace")?.scrollIntoView({behavior:"smooth",block:"start"});}catch(error){restorePublicPortal();throw error;}}
 function restorePublicPortal(){dash?.classList.add("hidden");(window.__ifpaspHidden||[]).forEach(entry=>{const [el,wasHidden]=entry||[];if(el)el.hidden=!!wasHidden;});window.__ifpaspHidden=[];document.body.classList.remove("ifpasp-portal-only");box?.classList.remove("hidden");}
 loginForm?.addEventListener("submit",async e=>{e.preventDefault();e.stopPropagation();const btn=loginForm.querySelector('[type=submit]');if(btn)btn.disabled=true;say("Connexion en cours…");try{const c=await client();const {data,error}=await c.auth.signInWithPassword({email:$("loginEmail")?.value.trim(),password:$("loginPassword")?.value});if(error)throw error;if(!data?.user)throw Error("Connexion non confirmée. Réessayez.");await dashboard(data.user);}catch(err){restorePublicPortal();const message=String(err.message||"").toLowerCase();say(message.includes("email not confirmed")||message.includes("email_not_confirmed")?"Votre adresse e-mail n’est pas encore vérifiée. Cliquez sur « Renvoyer l’e-mail de vérification » puis ouvrez le lien reçu.":(message.includes("invalid login credentials")?"Identifiants incorrects. Vérifiez votre e-mail et votre mot de passe, ou utilisez « Mot de passe oublié ».":(err.message||"Connexion impossible. Vérifiez vos identifiants.")),true);}finally{if(btn)btn.disabled=false;}});
 
