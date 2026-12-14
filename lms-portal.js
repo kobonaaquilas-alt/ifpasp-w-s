@@ -56,7 +56,7 @@ body.ifpasp-portal-only #ifpaspLmsStudent .lms-progress span{background:linear-g
 }
 `;
 document.head.append(s);}
-function mount(isAdmin){admin=!!isAdmin;document.body.classList.toggle('ifpasp-admin-clean',admin);const view=$(admin?'adminView':'studentView');if(!view)return;const legacy=admin?['courseForm','examForm','ifpaspAdminCourses','ifpaspAdminExams']:['ifpaspStudentCourses','ifpaspStudentExams'];legacy.forEach(id=>{const n=$(id);if(n&&!n.hidden){n.hidden=true;if(admin&&n.tagName==='FORM'&&n.previousElementSibling&&!n.previousElementSibling.hidden)n.previousElementSibling.hidden=true;}});let root=$(admin?'ifpaspLmsAdmin':'ifpaspLmsStudent');if(!root)root=node('section',{id:admin?'ifpaspLmsAdmin':'ifpaspLmsStudent'});if(admin){view.replaceChildren(root);}else if(!root.isConnected)view.append(root);root.replaceChildren();if(!admin)root.append(node('h2',{text:'Mon parcours de formation'}),node('p',{class:'lms-intro',text:'Consultez les cours et réalisez les évaluations selon le mode défini par l’administration.'}));(admin?renderAdmin(root):renderStudent(root)).catch(e=>message(root,e.message||'Chargement impossible.',true));}
+function mount(isAdmin){admin=!!isAdmin;document.body.classList.toggle('ifpasp-admin-clean',admin);document.body.classList.toggle('ifpasp-student-clean',!admin);const view=$(admin?'adminView':'studentView');if(!view)return;const legacy=admin?['courseForm','examForm','ifpaspAdminCourses','ifpaspAdminExams']:['ifpaspStudentCourses','ifpaspStudentExams'];legacy.forEach(id=>{const n=$(id);if(n&&!n.hidden){n.hidden=true;if(admin&&n.tagName==='FORM'&&n.previousElementSibling&&!n.previousElementSibling.hidden)n.previousElementSibling.hidden=true;}});let root=$(admin?'ifpaspLmsAdmin':'ifpaspLmsStudent');if(!root)root=node('section',{id:admin?'ifpaspLmsAdmin':'ifpaspLmsStudent'});view.replaceChildren(root);root.replaceChildren();if(!admin)root.append(node('h2',{text:'Mon parcours de formation'}),node('p',{class:'lms-intro',text:'Consultez les cours et réalisez les évaluations selon le mode défini par l’administration.'}));(admin?renderAdmin(root):renderStudent(root)).catch(e=>message(root,e.message||'Chargement impossible.',true));}
 async function renderAdmin(root){
  const [pr,studentResult]=await Promise.all([
   db.from('training_programs').select('*').order('created_at',{ascending:false}),
@@ -66,7 +66,7 @@ async function renderAdmin(root){
  const programs=pr.data||[],students=studentResult.data||[];
  root.replaceChildren();
  const style=node('style');style.textContent=`
- body.ifpasp-admin-clean #dashboard:before,body.ifpasp-admin-clean #dashboard #welcomeName,body.ifpasp-admin-clean #dashboard #welcomeEmail{display:none!important}
+ body.ifpasp-admin-clean #dashboard:before,body.ifpasp-admin-clean #dashboard #welcomeName,body.ifpasp-admin-clean #dashboard #welcomeEmail,body.ifpasp-student-clean #dashboard #welcomeName,body.ifpasp-student-clean #dashboard #welcomeEmail,body.ifpasp-student-clean #dashboard .ifpasp-visual-hero{display:none!important}
 body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
 #ifpaspLmsAdmin{background:linear-gradient(145deg,#f4f7fb,#edf2f8);border:0;padding:clamp(16px,3vw,30px);border-radius:22px}
  .lms-admin-top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 0 22px}
