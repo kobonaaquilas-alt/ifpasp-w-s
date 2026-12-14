@@ -65,6 +65,12 @@ try {
   const lmsResponse = await page.request.get(new URL("/lms-portal.js", baseURL).toString());
   assert(lmsResponse.ok(), "Le module LMS n'est pas accessible");
   const lmsSource = await lmsResponse.text();
+  const authResponse = await page.request.get(new URL("/auth-portal.js", baseURL).toString());
+  assert(authResponse.ok(), "Le module d’authentification n'est pas accessible");
+  const authSource = await authResponse.text();
+  assert(!["Profil de l’étudiant","Mes cours en ligne","Aucun cours n’est programmé","Aucun examen n’est programmé","Mon dossier","Mes matières","Cours en ligne","Examens en ligne"].some(label => authSource.includes(label)), "Les anciens raccourcis ou panneaux étudiants sont encore présents dans le module d’authentification");
+  assert(authSource.includes('if(!admin){const studentView=$("studentView"),studentRoot=$("ifpaspLmsStudent")') && authSource.includes("studentView.replaceChildren(...(studentRoot?[studentRoot]:[]))"), "L’ancien tableau de bord étudiant n’est pas remplacé par le seul nouveau portail");
+
   assert(lmsSource.includes("submit_training_assessment") && lmsSource.includes("submit_final_assessment"), "Les soumissions des évaluations et de l'examen final ne sont pas intégrées");
   assert(lmsSource.includes("get_student_diploma_status") && lmsSource.includes("answer.required"), "La validation du diplôme sur toutes les matières ou le contrôle des bonnes réponses est absent");
   assert(lmsSource.includes("downloadDiploma") && lmsSource.includes("Télécharger mon diplôme") && lmsSource.includes("Toutes les matières de la filière ont été validées"), "Le téléchargement du diplôme soumis à validation de toute la filière est absent");
