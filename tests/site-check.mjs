@@ -81,7 +81,7 @@ try {
   assert(lmsSource.includes("subject_end") && lmsSource.includes("semester_end") && lmsSource.includes("Examen de fin d’une matière") && lmsSource.includes("Examen de fin de semestre"), "La distinction entre examen de matière et examen de semestre est absente");
   assert(lmsSource.includes("assessment_formats") && lmsSource.includes("Sujet en PDF ou image") && lmsSource.includes("QCM — une seule bonne réponse") && lmsSource.includes("QCM — plusieurs bonnes réponses") && lmsSource.includes("Vrai / Faux") && lmsSource.includes("Questions à réponses rédigées"), "Le configurateur multi-formats des examens est incomplet");
   assert(lmsSource.includes("Créer et enregistrer tout l’examen") && lmsSource.includes("Enregistrer les modifications") && lmsSource.includes("admin_upsert_final_question"), "La configuration complète des questions sur une seule page ou sa modification est absente");
-  assert(lmsSource.includes("const groups=new Map()") && lmsSource.includes("const studentMap") && lmsSource.includes("entry.items.length+' copie(s)'") && lmsSource.includes("studentDetails"), "Les copies rendues ne sont pas regroupées par filière puis par étudiant avec compteur");
+  assert(lmsSource.includes("const groups=new Map()") && lmsSource.includes("const studentsMap") && lmsSource.includes("entry.items.length+' copie(s)'") && lmsSource.includes("studentDetails"), "Les copies rendues ne sont pas regroupées par filière puis par étudiant avec compteur");
 
 
   // Le test d'authentification dépend de la disponibilité de Supabase ;
