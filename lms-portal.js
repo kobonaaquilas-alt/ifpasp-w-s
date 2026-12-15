@@ -808,7 +808,8 @@ async function renderStudent(root){
  const definitions=[
   {id:'profile',icon:'♙',title:'Mon profil',desc:'Mes informations personnelles et scolaires.'},
   {id:'school',icon:'▤',title:'Ma vie scolaire',desc:'Mon parcours, ma progression et mon diplôme.'},
-  {id:'subjects',icon:'▦',title:'Mes matières',desc:'Mes matières et mes résultats par semestre.'},
+  {id:'subjects',icon:'▦',title:'Mes matières',desc:'Les matières et leçons à suivre.'},
+  {id:'lessons',icon:'▣',title:'Revoir mes leçons',desc:'Retrouver les matières déjà étudiées.'},
   {id:'exams',icon:'▣',title:'Mes examens',desc:'Mes examens programmés et mes compositions.'},
   {id:'claims',icon:'✉',title:'Réclamations',desc:'Envoyer une demande et suivre son traitement.'},
   {id:'enrollment-sheet',icon:'▧',title:'Inscription',desc:'Voir mon inscription et imprimer ma fiche officielle.'},
@@ -834,24 +835,23 @@ async function renderStudent(root){
  const openPage=id=>{nav.hidden=true;sections.replaceChildren();const def=definitions.find(x=>x.id===id),page=pages.get(id)||node('div');const section=node('section',{class:'lms-student-section'});section.append(node('div',{class:'lms-student-section-head'},[button('← Options',showHome,'secondary'),node('h3',{text:def.title})]),page);sections.append(section);jumpTo(section);};
  definitions.forEach(def=>nav.append(node('button',{type:'button',class:'lms-student-option',onclick:()=>openPage(def.id)},[node('span',{class:'student-icon',text:def.icon}),node('strong',{text:def.title}),node('small',{text:def.desc})])));
  const staging=node('div');await renderStudentContent(staging);
- const profilePage=node('div'),schoolPage=node('div'),subjectsPage=node('div'),examsPage=node('div'),claimsPage=node('div');
+ const profilePage=node('div'),schoolPage=node('div'),subjectsPage=node('div'),lessonsPage=node('div'),examsPage=node('div'),claimsPage=node('div');
  const me=await db.auth.getUser(),user=me.data?.user;
  const pr=user?await db.from('profiles').select('last_name,first_names,email,filiere,parcours,study_level,enrollment_status,academic_year').eq('id',user.id).maybeSingle():{data:null};if(pr.error)throw pr.error;
  const p=pr.data||{},profileGrid=node('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px'});
  [['Nom et prénoms',[p.first_names,p.last_name].filter(Boolean).join(' ')||'—'],['Adresse e-mail',p.email||user?.email||'—'],['Filière',p.filiere||'—'],['Parcours',p.parcours||'—'],['Niveau d’étude',p.study_level||'—'],['Année académique',p.academic_year||'—'],['Statut du dossier',p.enrollment_status==='validated'?'Inscription validée':p.enrollment_status==='pending'?'En attente de validation':p.enrollment_status||'—']].forEach(([label,value])=>profileGrid.append(node('div',{class:'lms-card',style:'margin:0'},[node('span',{class:'lms-small',text:label}),node('strong',{text:String(value),style:'display:block;color:#1c3e5d;margin-top:5px;overflow-wrap:anywhere'})])));
  profilePage.append(profileGrid);
  for(const item of [...staging.children]){
-  if(item.classList?.contains('lms-panel')&&item.querySelector('h3')?.textContent?.includes('Cursus scolaire')){
-   const children=[...item.children],sems=children.filter(x=>x.matches?.('section.lms-card')&&x.querySelector('h4')?.textContent?.startsWith('Semestre '));
-   sems.forEach(x=>subjectsPage.append(x));children.filter(x=>!sems.includes(x)).forEach(x=>schoolPage.append(x));
-  }else if(item.tagName==='DETAILS'&&item.querySelector('summary')?.textContent?.toLowerCase().includes('réclamations')){item.open=true;claimsPage.append(item);}
-  else if(item.classList?.contains('lms-panel')&&item.querySelector('h3')?.textContent?.includes('Examens programmés'))examsPage.append(item);
-  else if(item.textContent?.toLowerCase().includes('examen')&&!item.classList?.contains('lms-card'))examsPage.append(item);
-  else schoolPage.append(item);
- }
- if(!subjectsPage.childNodes.length)subjectsPage.append(note('Aucune matière n’est encore programmée pour votre profil.'));
- if(!examsPage.childNodes.length)examsPage.append(note('Aucun examen n’est actuellement programmé pour votre profil.'));
- if(!claimsPage.childNodes.length)claimsPage.append(note('Aucune réclamation enregistrée.'));
+   if(item.classList?.contains('lms-panel')&&item.classList.contains('lms-active-subjects'))subjectsPage.append(item);
+   else if(item.classList?.contains('lms-panel')&&item.classList.contains('lms-review-lessons'))lessonsPage.append(item);
+   else if(item.tagName==='DETAILS'&&item.querySelector('summary')?.textContent?.toLowerCase().includes('réclamations')){item.open=true;claimsPage.append(item);}
+   else if(item.classList?.contains('lms-panel')&&item.querySelector('h3')?.textContent?.includes('Examens programmés'))examsPage.append(item);
+   else schoolPage.append(item);
+  }
+  if(!subjectsPage.childNodes.length)subjectsPage.append(note('Aucune matière n’est encore programmée pour votre profil.'));
+  if(!lessonsPage.childNodes.length)lessonsPage.append(note('Aucune leçon terminée pour le moment.'));
+  if(!examsPage.childNodes.length)examsPage.append(note('Aucun examen n’est actuellement programmé pour votre profil.'));
+  if(!claimsPage.childNodes.length)claimsPage.append(note('Aucune réclamation enregistrée.'));
 
  const enrollmentPage=node('div'),diplomaPage=node('div'),application=user?.user_metadata?.student_application||{};
  const escHtml=v=>String(v??'—').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -953,7 +953,7 @@ async function renderStudent(root){
  preview.append(readOnlyStyle);
 
 
- pages.set('profile',profilePage);pages.set('school',schoolPage);pages.set('subjects',subjectsPage);pages.set('exams',examsPage);pages.set('claims',claimsPage);
+ pages.set('profile',profilePage);pages.set('school',schoolPage);pages.set('subjects',subjectsPage);pages.set('lessons',lessonsPage);pages.set('exams',examsPage);pages.set('claims',claimsPage);
  pages.set('enrollment-sheet',enrollmentPage);
  pages.set('diplomas',diplomaPage);
  await renderDiplomaCenter(diplomaPage);
@@ -1116,19 +1116,20 @@ async function renderStudentContent(root){
  form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;try{const u=await db.auth.getUser();if(u.error||!u.data.user)throw Error('Session étudiant introuvable.');const saved=await db.from('student_claims').insert({student_id:u.data.user.id,subject:claimSubject.value.trim(),message:body.value.trim()});if(saved.error)throw saved.error;form.reset();message(form,'Votre réclamation a été envoyée à l’administration.');}catch(x){message(form,x.message,true);}finally{send.disabled=false;}});
  const mine=await db.from('student_claims').select('subject,status,admin_response,created_at').order('created_at',{ascending:false});if(!mine.error&&(mine.data||[]).length){const list=node('div');mine.data.forEach(c=>list.append(node('article',{class:'lms-card'},[node('strong',{text:c.subject}),node('p',{class:'lms-meta',text:(c.status==='resolved'?'Résolue':c.status==='in_review'?'En cours de traitement':'En attente')+' · '+new Date(c.created_at).toLocaleDateString('fr-FR')}),c.admin_response?node('p',{class:'lms-content',text:'Réponse : '+c.admin_response}):null])));claim.append(list);}
 }
-async function showProgram(card,p){
+async function showProgram(card,p,revision=false){
  card.querySelector('.lms-program-detail')?.remove();
  const d=node('div',{class:'lms-program-detail'});card.append(d);jumpTo(d);
  const r=await db.rpc('get_training_program_progress',{p_program_id:p.id});
  if(r.error){d.append(note(r.error.message,true));return;}
  const allSessions=r.data.sessions||[],ss=allSessions.filter(s=>s.is_published),passed=ss.filter(s=>s.passed).length,total=ss.length;
  const percentage=total?Math.round(passed/total*100):0;
- d.append(node('p',{class:'lms-meta',text:'Progression : '+passed+' / '+total+' séance(s) validée(s) — '+percentage+' %'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+percentage+'%'})));
+ d.append(node('p',{class:'lms-meta',text:revision?'Mode révision · '+total+' leçon(s) disponibles':'Progression : '+passed+' / '+total+' séance(s) validée(s) — '+percentage+' %'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+percentage+'%'})));
  for(const s of ss){
   const row=node('div',{class:'lms-card'+(!s.is_unlocked?' lms-lock':'')});
   const state=s.passed?'Validée · '+(s.best_score??'')+'/20':s.attempt_count>0?(s.last_status==='pending_review'?'Correction en attente':s.last_status==='started'?'Épreuve en cours':'Non validée'):s.is_unlocked?'À suivre':'Verrouillée';
   row.append(node('h4',{text:'Séance '+s.order_index+' — '+s.title}),node('span',{class:'lms-status'+(s.passed?' good':''),text:state}));
-  if(s.is_unlocked&&(!s.passed||r.data.evaluation_mode==='final_only'))row.append(button(s.last_status==='started'?'Reprendre mon épreuve':s.attempt_count>0?'Voir mon résultat':'Consulter la séance',()=>openSession(row,s,r.data.evaluation_mode)));
+  if(revision)row.append(button('Revoir cette leçon',()=>openSession(row,s,'per_session',true),'secondary'));
+  else if(s.is_unlocked&&(!s.passed||r.data.evaluation_mode==='final_only'))row.append(button(s.last_status==='started'?'Reprendre mon épreuve':s.attempt_count>0?'Voir mon résultat':'Consulter la séance',()=>openSession(row,s,r.data.evaluation_mode)));
   if(!s.is_unlocked)row.append(node('p',{class:'lms-small',text:'Composez d’abord la séance précédente pour débloquer celle-ci.'}));
   if(!s.passed&&s.attempt_count>0){
    const detail=s.last_status==='pending_review'?'Votre copie est en attente de correction. La séance suivante est débloquée.':s.last_status==='started'?'Votre épreuve est en cours. Reprenez-la avant la fin du compte à rebours.':s.last_status==='expired'?'Le délai est dépassé. La séance suivante est débloquée, mais la matière reste non validée.':'Dernier résultat : '+(s.last_score??'—')+'/20. La séance suivante est débloquée, mais cette matière reste non validée.';
@@ -1137,7 +1138,7 @@ async function showProgram(card,p){
   if(s.passed)row.append(node('p',{class:'lms-small',text:'Séance validée. Vous pouvez poursuivre.'}));
   d.append(row);
  }
- if(r.data.final_exam_available){
+ if(!revision&&r.data.final_exam_available){
   const ex=await db.from('final_exams').select('*').eq('program_id',p.id).eq('is_published',true).maybeSingle();if(ex.error){d.append(note(ex.error.message,true));return;}
   if(ex.data){
    const c=node('div',{class:'lms-card'},[node('h3',{text:'Examen final : '+ex.data.title}),node('p',{class:'lms-meta',text:'Note minimale : '+ex.data.min_score+'/20'})]);jumpTo(c);
@@ -1207,8 +1208,9 @@ async function openPaperExam(host,target,kind){
  host.append(node('p',{class:'lms-note',text:'Attention : dès que vous appuyez sur « Voir mon épreuve », le compte à rebours de '+minutes+' minute(s) démarre immédiatement. Vous pourrez télécharger l’épreuve, puis déposer votre copie avant l’expiration.'}));
  host.append(button('Voir mon épreuve',()=>start().catch(e=>message(host,e.message,true)),'primary'));
 }
-async function openSession(host,s,evaluationMode='per_session'){
+async function openSession(host,s,evaluationMode='per_session',revision=false){
  host.replaceChildren(button('← Retour au programme',()=>mount(false),'secondary'),node('h4',{text:'Séance '+s.order_index+' — '+s.title}));jumpTo(host);
+ if(!revision){const viewed=await db.rpc('mark_training_session_viewed',{p_session_id:s.id});if(viewed.error)throw viewed.error;}
  const r=await db.from('training_sessions').select('*').eq('id',s.id).single();if(r.error){host.append(note(r.error.message,true));return;}const x=r.data;
  const signed=async path=>{if(!path)return null;const {data,error}=await db.storage.from('ifpasp-student-work').createSignedUrl(path,3600);if(error)throw error;return data.signedUrl;};
  if(x.duration_hours)host.append(node('p',{class:'lms-meta',text:'Durée : '+x.duration_hours+' '+(x.duration_unit==='minutes'?'minute(s)':'heure(s)')}));
@@ -1221,6 +1223,7 @@ async function openSession(host,s,evaluationMode='per_session'){
  if(x.video_path){try{const url=await signed(x.video_path);host.append(node('video',{controls:'controls',preload:'metadata',src:url,style:'width:100%;max-height:460px;border-radius:12px;margin:12px 0;background:#101820'}));}catch(e){host.append(note('Vidéo indisponible : '+e.message,true));}}
  if(x.video_url&&safeUrl(x.video_url))host.append(node('p',{},node('a',{href:safeUrl(x.video_url),target:'_blank',rel:'noopener noreferrer',text:'Regarder la vidéo en ligne ↗'})));
  if(x.material_url&&safeUrl(x.material_url))host.append(node('p',{},node('a',{href:safeUrl(x.material_url),target:'_blank',rel:'noopener noreferrer',text:'Consulter le document ↗'})));
+ if(revision){host.append(note('Mode révision : cette leçon est consultable librement. Aucune évaluation ni tentative ne sera enregistrée.'));return;}
  if(evaluationMode==='final_only'){host.append(note('Cette formation prévoit une seule évaluation à la fin de toutes les séances.'));return;}
  const prior=await db.from('training_attempts').select('*').eq('session_id',s.id).order('submitted_at',{ascending:false}).limit(1);if(prior.error)throw prior.error;if(prior.data?.length){const a=prior.data[0];host.append(note(a.status==='pending_review'?'Votre copie a été soumise et attend la correction.':'Résultat définitif : '+(a.score??'—')+'/20 — '+(a.passed?'Séance validée.':'Séance non validée. La séance suivante est débloquée, mais cette matière reste non validée. Aucune deuxième tentative n’est autorisée.'),!a.passed&&a.status!=='pending_review'));host.append(button('Actualiser mon parcours',()=>mount(false),'primary'));return;}
  if(x.paper_path){await openPaperExam(host,{id:s.id,title:x.title,paper_path:x.paper_path,paper_time_limit_minutes:x.paper_time_limit_minutes},'session');return;}
