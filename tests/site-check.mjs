@@ -12,6 +12,7 @@ page.on("console", message => { if (message.type() === "error") errors.push("CON
 try {
   const response = await page.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 60000 });
   if (!response || !response.ok()) throw new Error("Site HTTP non valide : " + (response?.status() ?? "aucune réponse"));
+  assert((response.headers()["cache-control"] || "").includes("no-store"), "La page d’accueil doit empêcher la réutilisation d’une ancienne version mise en cache.");
   await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
   const trackedHome = await page.goto(baseURL + "?utm_source=chatgpt.com", { waitUntil: "domcontentloaded", timeout: 60000 });
   assert(trackedHome && trackedHome.ok(), "La page d’accueil renvoie une erreur avec le paramètre de suivi du lien partagé : " + (trackedHome?.status() ?? "aucune réponse"));
