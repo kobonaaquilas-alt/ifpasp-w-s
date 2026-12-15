@@ -86,10 +86,35 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  .lms-student-group{border:1px solid #e4eaf1;border-radius:13px;margin:10px 0;overflow:hidden}.lms-student-group summary{padding:15px 17px;background:#f7f9fc;cursor:pointer;font-weight:800;color:#254762}
  .lms-student-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid #edf1f5;cursor:pointer}.lms-student-row:hover{background:#f6fafc}
  .lms-profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.lms-profile-item{padding:12px;border-radius:10px;background:#f5f8fb}.lms-profile-item small{display:block;color:#7b8ba0;font-size:11px}.lms-profile-item strong{display:block;color:#23425f;font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+ .lms-portal-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:245px;margin:0 0 24px;padding:clamp(24px,4vw,42px);border-radius:22px;color:#fff;background-size:cover;background-position:center;box-shadow:0 18px 38px rgba(15,35,60,.16)}
+ .lms-portal-hero:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(9,27,49,.96),rgba(9,27,49,.78) 56%,rgba(9,27,49,.22))}
+ .lms-admin-hero{background-image:url('https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1800&q=85')}
+ .lms-portal-hero-copy{max-width:690px}.lms-hero-kicker{display:inline-flex;padding:7px 11px;border:1px solid rgba(255,255,255,.3);border-radius:30px;background:rgba(255,255,255,.12);font-size:10px;font-weight:800;letter-spacing:.14em}
+ .lms-portal-hero h2{margin:17px 0 10px!important;color:#fff!important;font:700 clamp(28px,4vw,43px)/1.12 Georgia,serif!important;max-width:620px}
+ .lms-portal-hero p{max-width:590px;margin:0;color:rgba(255,255,255,.88);font-size:14px;line-height:1.7}
+ .lms-hero-tag{display:inline-block;margin-top:18px;color:#f5d89a;font-size:11px;font-weight:800;letter-spacing:.08em}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-grid{gap:12px!important;background:transparent!important;border:0!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile{position:relative;overflow:hidden;min-height:168px!important;border:1px solid rgba(255,255,255,.7)!important;border-radius:17px!important;box-shadow:0 10px 25px rgba(17,39,67,.08)!important;transition:transform .2s,box-shadow .2s!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:after{content:'';position:absolute;width:100px;height:100px;right:-35px;bottom:-42px;border-radius:50%;background:rgba(255,255,255,.3);pointer-events:none}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+1){background:linear-gradient(135deg,#eaf3ff,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+2){background:linear-gradient(135deg,#e5f7f3,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+3){background:linear-gradient(135deg,#f0ecff,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+4){background:linear-gradient(135deg,#fff3e4,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+5){background:linear-gradient(135deg,#ffeaf0,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+6){background:linear-gradient(135deg,#eaf4fb,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile .tile-icon{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#275d91,#5798cb)!important;color:#fff!important;box-shadow:0 7px 16px rgba(30,78,124,.18)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+2) .tile-icon{background:linear-gradient(135deg,#087d79,#42aaa0)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+3) .tile-icon{background:linear-gradient(135deg,#6250a7,#9380d5)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+4) .tile-icon{background:linear-gradient(135deg,#a96b17,#d9a342)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+5) .tile-icon{background:linear-gradient(135deg,#a43e62,#d66c8c)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile:nth-child(6n+6) .tile-icon{background:linear-gradient(135deg,#245b91,#438bc4)!important}
+ body.ifpasp-portal-only #ifpaspLmsAdmin .lms-admin-tile strong{font-family:Inter,Arial,sans-serif!important;font-weight:800!important}
+ @media(max-width:600px){.lms-portal-hero{min-height:215px;padding:22px;border-radius:16px}.lms-portal-hero h2{font-size:27px!important}.lms-portal-hero p{font-size:12px}}
  @media(max-width:600px){.lms-admin-grid{grid-template-columns:1fr 1fr;gap:10px}.lms-admin-tile{padding:14px;min-height:120px}.lms-admin-tile strong{font-size:13px}.lms-admin-view{padding:13px}.lms-student-row{align-items:flex-start;flex-direction:column}}
  `;root.append(style);
+ const hero=node('section',{class:'lms-portal-hero lms-admin-hero'},[node('div',{class:'lms-portal-hero-copy'},[node('span',{class:'lms-hero-kicker',text:'IFPASP-W · ESPACE ADMINISTRATION'}),node('h2',{text:'Pilotez la vie académique avec clarté.'}),node('p',{text:'Un espace centralisé pour accompagner les étudiants, organiser les formations et suivre les évaluations.'}),node('span',{class:'lms-hero-tag',text:'Excellence · Organisation · Réussite'})])]);
  const dashboard=node('div',{class:'lms-admin-grid'});
- const view=node('section',{class:'lms-admin-view'});view.hidden=true;root.append(dashboard,view);
+ const view=node('section',{class:'lms-admin-view'});view.hidden=true;root.append(hero,dashboard,view);
  const menu=[
   {id:'students',icon:'♙',title:'Informations des étudiants',desc:'Dossiers classés par filière et parcours.',count:students.length,cls:'blue'},
   {id:'subjects',icon:'▦',title:'Programmer les matières',desc:'Créer le catalogue des matières par filière.',count:null,cls:'blue'},
@@ -819,7 +844,15 @@ async function renderStudent(root){
   {id:'enrollment-sheet',icon:'▧',title:'Inscription',desc:'Voir mon inscription et imprimer ma fiche officielle.'},
   {id:'diplomas',icon:'🏅',title:'Attestations et diplômes',desc:'Suivre mon admissibilité et obtenir mon diplôme.'}
  ];
+ const hero=node('section',{class:'lms-portal-hero lms-student-hero'},[node('div',{class:'lms-portal-hero-copy'},[node('span',{class:'lms-hero-kicker',text:'IFPASP-W · ESPACE ÉTUDIANT'}),node('h2',{text:'Votre avenir se construit ici.'}),node('p',{text:'Retrouvez votre parcours, vos cours et vos résultats dans un espace pensé pour apprendre et progresser à votre rythme.'}),node('span',{class:'lms-hero-tag',text:'Apprendre · Progresser · Réussir'})])]);
  const style=node('style');style.textContent=`
+ .lms-portal-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:245px;margin:0 0 24px;padding:clamp(24px,4vw,42px);border-radius:22px;color:#fff;background-size:cover;background-position:center;box-shadow:0 18px 38px rgba(15,35,60,.16)}
+ .lms-portal-hero:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(9,27,49,.96),rgba(9,27,49,.78) 56%,rgba(9,27,49,.18))}
+ .lms-student-hero{background-image:url('https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1800&q=85')}
+ .lms-portal-hero-copy{max-width:690px}.lms-hero-kicker{display:inline-flex;padding:7px 11px;border:1px solid rgba(255,255,255,.3);border-radius:30px;background:rgba(255,255,255,.12);font-size:10px;font-weight:800;letter-spacing:.14em}
+ .lms-portal-hero h2{margin:17px 0 10px!important;color:#fff!important;font:700 clamp(28px,4vw,43px)/1.12 Georgia,serif!important;max-width:620px}
+ .lms-portal-hero p{max-width:590px;margin:0;color:rgba(255,255,255,.88);font-size:14px;line-height:1.7}
+ .lms-hero-tag{display:inline-block;margin-top:18px;color:#f5d89a;font-size:11px;font-weight:800;letter-spacing:.08em}
  #ifpaspLmsStudent .lms-student-home{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:8px 0 24px}
  #ifpaspLmsStudent .lms-student-option{min-height:138px;padding:20px;text-align:left;border:1px solid #e0e7ef;border-radius:14px;background:#fff;cursor:pointer;box-shadow:0 8px 22px rgba(16,44,77,.06);transition:transform .18s,box-shadow .18s}
  #ifpaspLmsStudent .lms-student-option:hover{transform:translateY(-2px);box-shadow:0 13px 28px rgba(16,44,77,.11)}
@@ -832,9 +865,24 @@ async function renderStudent(root){
  #ifpaspLmsStudent .lms-student-section{border:1px solid #e2e8ef;background:#fff;border-radius:14px;padding:clamp(14px,2.5vw,24px);box-shadow:0 10px 26px rgba(16,44,77,.05)}
  #ifpaspLmsStudent .lms-student-section-head{display:flex;align-items:center;gap:13px;padding-bottom:15px;margin-bottom:18px;border-bottom:1px solid #e8edf2}
  #ifpaspLmsStudent .lms-student-section-head h3{margin:0;font:500 24px Georgia,serif;color:#153653}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option{position:relative;overflow:hidden;min-height:158px!important;border:1px solid rgba(255,255,255,.85)!important;border-radius:17px!important;box-shadow:0 10px 24px rgba(16,44,77,.075)!important;transition:transform .2s,box-shadow .2s!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+1){background:linear-gradient(135deg,#eaf3ff,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+2){background:linear-gradient(135deg,#e5f7f3,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+3){background:linear-gradient(135deg,#f0ecff,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+4){background:linear-gradient(135deg,#fff3e4,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+5){background:linear-gradient(135deg,#ffeaf0,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+6){background:linear-gradient(135deg,#eaf4fb,#fff)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option .student-icon{width:46px!important;height:46px!important;border-radius:15px!important;background:linear-gradient(135deg,#245b91,#438bc4)!important;color:#fff!important;box-shadow:0 7px 16px rgba(30,78,124,.15)}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+2) .student-icon{background:linear-gradient(135deg,#087d79,#42aaa0)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+3) .student-icon{background:linear-gradient(135deg,#6250a7,#9380d5)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+4) .student-icon{background:linear-gradient(135deg,#a96b17,#d9a342)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+5) .student-icon{background:linear-gradient(135deg,#a43e62,#d66c8c)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option:nth-child(6n+6) .student-icon{background:linear-gradient(135deg,#245b91,#438bc4)!important}
+ body.ifpasp-portal-only #ifpaspLmsStudent .lms-student-option strong{font-family:Inter,Arial,sans-serif!important;font-weight:800!important}
+ @media(max-width:600px){.lms-portal-hero{min-height:215px;padding:22px;border-radius:16px}.lms-portal-hero h2{font-size:27px!important}.lms-portal-hero p{font-size:12px}}
  @media(max-width:520px){#ifpaspLmsStudent .lms-student-home{grid-template-columns:1fr 1fr;gap:9px}#ifpaspLmsStudent .lms-student-option{padding:14px;min-height:125px}#ifpaspLmsStudent .lms-student-option strong{font-size:15px}#ifpaspLmsStudent .lms-student-option small{font-size:11px}}
  `;
- root.append(style,nav,sections);
+ root.append(hero,style,nav,sections);
  const showHome=()=>{sections.replaceChildren();nav.hidden=false;jumpTo(root);};
  const openPage=id=>{nav.hidden=true;sections.replaceChildren();const def=definitions.find(x=>x.id===id),page=pages.get(id)||node('div');const section=node('section',{class:'lms-student-section'});section.append(node('div',{class:'lms-student-section-head'},[button('← Options',showHome,'secondary'),node('h3',{text:def.title})]),page);sections.append(section);jumpTo(section);};
  definitions.forEach(def=>nav.append(node('button',{type:'button',class:'lms-student-option',onclick:()=>openPage(def.id)},[node('span',{class:'student-icon',text:def.icon}),node('strong',{text:def.title}),node('small',{text:def.desc})])));
