@@ -98,5 +98,9 @@ const replacement = ` async function subjectManager(host){
  }`;
 source = source.slice(0,start) + replacement + source.slice(end);
 source = source.replaceAll("IFPASP-W’s", "IFPASP-W").replaceAll("IFPASP-W's", "IFPASP-W");
+source = source.replaceAll("Votre avenir se construit ici.", "Votre espace de suivi pédagogique.")
+  .replaceAll("Retrouvez votre parcours, vos cours et vos résultats dans un espace pensé pour apprendre et progresser à votre rythme.", "Consultez vos informations d’inscription, les enseignements publiés, vos évaluations et l’avancement de votre cursus.")
+  .replaceAll("Apprendre · Progresser · Réussir", "Inscription · Enseignements · Évaluations")
+  .replaceAll("Pilotez la vie académique avec clarté.", "Gestion des dossiers et des activités pédagogiques.");
 fs.writeFileSync(file,source);
 console.log('subjectManager remplacé.');
