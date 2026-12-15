@@ -939,7 +939,9 @@ async function downloadIssuedProgramDiploma(program,certificate,recipientName=nu
   name=[pr.data?.first_names,pr.data?.last_name].filter(Boolean).join(' ').trim()||user.email||'Étudiant';
  }
  const JsPDF=await loadPdfLibrary(),pdf=new JsPDF({orientation:'landscape',unit:'mm',format:'a4'}),w=297,h=210;
- pdf.setFillColor(250,250,247);pdf.rect(0,0,w,h,'F');pdf.setDrawColor(20,55,87);pdf.setLineWidth(1.4);pdf.rect(9,9,w-18,h-18);pdf.setLineWidth(.35);pdf.rect(13,13,w-26,h-26);
+ pdf.setFillColor(250,250,247);pdf.rect(0,0,w,h,'F');
+ try{const response=await fetch('/assets/logo-ifpaspw.jpg');if(response.ok){const blob=await response.blob(),data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});pdf.addImage(data,'JPEG',18,15,30,25);}}catch{}
+ pdf.setDrawColor(20,55,87);pdf.setLineWidth(1.4);pdf.rect(9,9,w-18,h-18);pdf.setLineWidth(.35);pdf.rect(13,13,w-26,h-26);
  pdf.setTextColor(20,55,87);pdf.setFont('times','bold');pdf.setFontSize(17);pdf.text('INSTITUT DE FORMATION PROFESSIONNELLE',w/2,30,{align:'center'});pdf.setFontSize(14);pdf.text('EN ARTS ET SCIENCES PLURIDISCIPLINAIRES — IFPASP-W',w/2,39,{align:'center'});
  pdf.setDrawColor(181,143,67);pdf.setLineWidth(.8);pdf.line(55,47,w-55,47);pdf.setFontSize(29);pdf.setTextColor(153,116,45);pdf.text('DIPLÔME DE FORMATION',w/2,66,{align:'center'});
  pdf.setFont('times','italic');pdf.setFontSize(15);pdf.setTextColor(55,65,75);pdf.text('Il est décerné à',w/2,83,{align:'center'});pdf.setFont('times','bold');pdf.setFontSize(25);pdf.setTextColor(20,55,87);pdf.text(name,w/2,101,{align:'center',maxWidth:235});
