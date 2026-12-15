@@ -852,7 +852,7 @@ async function renderDiplomaCenter(host){
  if(!programs.length){host.append(note('Aucune formation publiée ne correspond à votre inscription.'));return;}
  for(const program of programs){
   const progress=await db.rpc('get_training_program_progress',{p_program_id:program.id});if(progress.error)throw progress.error;
-  const sessions=progress.data?.sessions||[],passed=sessions.filter(x=>x.passed).length,total=sessions.length,pct=total?Math.round(passed/total*100):0;
+  const sessions=(progress.data?.sessions||[]).filter(x=>x.is_published),passed=sessions.filter(x=>x.passed).length,total=sessions.length,pct=total?Math.round(passed/total*100):0;
   const final=await db.from('final_exams').select('id,title').eq('program_id',program.id).eq('is_published',true).order('created_at',{ascending:false}).limit(1);if(final.error)throw final.error;
   let finalPassed=false,certificate=null;
   if(final.data?.[0]){
@@ -1010,7 +1010,7 @@ async function showProgram(card,p){
  const d=node('div',{class:'lms-program-detail'});card.append(d);jumpTo(d);
  const r=await db.rpc('get_training_program_progress',{p_program_id:p.id});
  if(r.error){d.append(note(r.error.message,true));return;}
- const allSessions=r.data.sessions||[],ss=allSessions.filter(s=>s.is_published),passed=ss.filter(s=>s.passed).length,total=allSessions.length;
+ const allSessions=r.data.sessions||[],ss=allSessions.filter(s=>s.is_published),passed=ss.filter(s=>s.passed).length,total=ss.length;
  const percentage=total?Math.round(passed/total*100):0;
  d.append(node('p',{class:'lms-meta',text:'Progression : '+passed+' / '+total+' séance(s) validée(s) — '+percentage+' %'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+percentage+'%'})));
  for(const s of ss){
@@ -1026,7 +1026,7 @@ async function showProgram(card,p){
   if(s.passed)row.append(node('p',{class:'lms-small',text:'Séance validée. Vous pouvez poursuivre.'}));
   d.append(row);
  }
- {
+ if(r.data.final_exam_available){
   const ex=await db.from('final_exams').select('*').eq('program_id',p.id).eq('is_published',true).maybeSingle();if(ex.error){d.append(note(ex.error.message,true));return;}
   if(ex.data){
    const c=node('div',{class:'lms-card'},[node('h3',{text:'Examen final : '+ex.data.title}),node('p',{class:'lms-meta',text:'Note minimale : '+ex.data.min_score+'/20'})]);jumpTo(c);
