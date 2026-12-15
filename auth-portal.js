@@ -260,7 +260,7 @@ window.addEventListener("ifpasp:student-registration",async event=>{
    parcours:application.module||"",study_level:application.diplome||"",
    marital_status:application.matrimoniale||"",emergency_contact_name:application.urgence||"",
    emergency_contact_phone:application.tel_urgence||"",current_profession:application.profession||"",
-   employer:application.employeur||"",current_situation:application.situation||"",
+   employer:application.employeur||"",current_situation:application.situation||"",previous_establishment:application.etablissement||"",
    selected_specialty:application.specialite||"",career_objective:application.objectif||"",
    training_format:application.format||"",teaching_mode:application.modalite||"",
    preferred_schedule:application.horaire||"",custom_module:application.carte||"",
