@@ -284,7 +284,23 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
    directory.hidden=true;detail.hidden=false;detail.replaceChildren(button('← Retour à la liste des filières',()=>{detail.hidden=true;directory.hidden=false;jumpTo(directory);},'secondary'));
    detail.append(node('h4',{text:[x.first_names,x.last_name].filter(Boolean).join(' ')||'Étudiant'}),node('p',{class:'lms-meta',text:x.email||'Adresse e-mail non renseignée'}));
    const fields=[['Nom',x.last_name],['Prénoms',x.first_names],['E-mail',x.email],['Téléphone',x.phone],['WhatsApp',x.whatsapp],['Date de naissance',x.birth_date],['Lieu de naissance',x.birth_place],['Genre',x.gender],['Nationalité',x.nationality],['Adresse',x.address],['Filière',x.filiere],['Parcours',x.parcours],['Niveau',x.study_level],['Année académique',x.academic_year],['Dernier diplôme',x.last_diploma],['Année du diplôme',x.diploma_year],['Établissement fréquenté',x.previous_establishment],['Situation matrimoniale',x.marital_status],['Personne à contacter en urgence',x.emergency_contact_name],['Téléphone urgence',x.emergency_contact_phone],['Profession actuelle',x.current_profession],['Employeur',x.employer],['Situation professionnelle',x.current_situation],['Spécialité choisie',x.selected_specialty],['Objectif professionnel',x.career_objective],['Format de formation',x.training_format],['Modalité pédagogique',x.teaching_mode],['Horaire souhaité',x.preferred_schedule],['Module à la carte',x.custom_module],['Durée souhaitée',x.desired_duration],['Nombre d’heures',x.desired_hours],['Statut d’inscription',x.enrollment_status],['Date d’inscription',x.created_at?new Date(x.created_at).toLocaleDateString('fr-FR'):null]];
-   const grid=node('div',{class:'lms-profile-grid'});fields.filter(z=>z[1]!==null&&z[1]!==undefined&&String(z[1]).trim()!=='').forEach(z=>grid.append(node('div',{class:'lms-profile-item'},[node('small',{text:z[0]}),node('strong',{text:String(z[1])})])));detail.append(grid);jumpTo(detail);
+   const grid=node('div',{class:'lms-profile-grid'});fields.filter(z=>z[1]!==null&&z[1]!==undefined&&String(z[1]).trim()!=='').forEach(z=>grid.append(node('div',{class:'lms-profile-item'},[node('small',{text:z[0]}),node('strong',{text:String(z[1])})])));detail.append(grid);
+   const enrollmentStatus=note(x.enrollment_status==='validated'?'Inscription validée.':'Inscription en attente de validation.');
+   detail.append(enrollmentStatus);
+   if(x.enrollment_status!=='validated'){
+    const approve=button('Valider le dossier d’inscription',async()=>{
+     approve.disabled=true;
+     try{
+      const {error}=await db.from('profiles').update({enrollment_status:'validated'}).eq('id',x.id);
+      if(error)throw error;
+      x.enrollment_status='validated';
+      enrollmentStatus.textContent='Inscription validée. L’étudiant peut maintenant se connecter.';
+      approve.remove();
+     }catch(error){approve.disabled=false;message(detail,error.message||'Validation impossible.',true);}
+    });
+    detail.append(approve);
+   }
+   jumpTo(detail);
   };
   [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr')).forEach(([f,arr])=>{
    const d=node('details',{class:'lms-student-group'});d.addEventListener('toggle',()=>{if(d.open)jumpTo(d);});d.append(node('summary',{text:f+' · '+arr.length+' étudiant(s)'}));
