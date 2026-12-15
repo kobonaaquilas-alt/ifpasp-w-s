@@ -163,9 +163,9 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  ]);dashboard.append(b);});
 
  async function subjectFeeManager(host){
-  host.replaceChildren();const [sr,fr,er]=await Promise.all([db.from('training_subjects').select('id,name,filiere,semester_number').eq('is_active',true).order('filiere').order('semester_number').order('name'),db.from('ifpasp_subject_fees').select('subject_id,amount_xof'),db.from('ifpasp_enrollment_fees').select('filiere,amount_xof')]);if(sr.error||fr.error||er.error)throw(sr.error||fr.error||er.error);
-  const fees=new Map((fr.data||[]).map(x=>[x.subject_id,Number(x.amount_xof)])),enrollmentFees=new Map((er.data||[]).map(x=>[x.filiere,Number(x.amount_xof)])),groups=new Map();for(const x of sr.data||[]){const k=x.filiere||'Filière non renseignée';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);}
-  if(!groups.size){host.append(note('Aucune matière active. Programmez les matières avant de définir les tarifs.'));return;}
+  host.replaceChildren();const [sr,fr,er,pr]=await Promise.all([db.from('training_subjects').select('id,name,filiere,semester_number').eq('is_active',true).order('filiere').order('semester_number').order('name'),db.from('ifpasp_subject_fees').select('subject_id,amount_xof'),db.from('ifpasp_enrollment_fees').select('filiere,amount_xof'),db.from('profiles').select('filiere').eq('role','student')]);if(sr.error||fr.error||er.error||pr.error)throw(sr.error||fr.error||er.error||pr.error);
+  const fees=new Map((fr.data||[]).map(x=>[x.subject_id,Number(x.amount_xof)])),enrollmentFees=new Map((er.data||[]).map(x=>[x.filiere,Number(x.amount_xof)])),groups=new Map();for(const x of pr.data||[]){if(x.filiere&&!groups.has(x.filiere))groups.set(x.filiere,[]);}for(const x of sr.data||[]){const k=x.filiere||'Filière non renseignée';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);}
+  if(!groups.size){host.append(note('Aucune filière étudiante ni matière active n’est disponible.'));return;}
   host.append(node('p',{class:'lms-intro',text:'Configurez les frais d’inscription par filière, puis le coût de chaque matière. Le total est calculé automatiquement pour chaque étudiant.'}));
   const enrollmentConfig=node('section',{class:'lms-panel'});enrollmentConfig.append(node('h4',{text:'Frais d’inscription par filière'}));
   for(const track of groups.keys()){
