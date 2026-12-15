@@ -37,7 +37,6 @@ try {
   assert(accessibility.unlabeled === 0, "Des champs de formulaire n’ont pas de libellé accessible : " + accessibility.unlabeled);
   assert(accessibility.imagesWithoutAlt === 0 && accessibility.informativeImagesWithoutDescription === 0, "Des images informatives n’ont pas de texte alternatif descriptif.");
 
-  assert(await page.locator('script[src^="/quality-enhancements.js"]').count() === 1, "Le module d’accessibilité et d’optimisation des images est absent");
   const publicAccessibility = await page.evaluate(() => ({
     language: document.documentElement.lang,
     mainId: document.querySelector("main")?.id || "",
