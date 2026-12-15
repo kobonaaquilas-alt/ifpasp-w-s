@@ -1120,7 +1120,7 @@ async function renderStudentPayment(host,user,profile,receiptButton){
   }catch(e){message(directPanel,e.message||'Envoi impossible.',true);}finally{send.disabled=false;}
  });
  directPanel.append(field('Capture d’écran ou reçu de transaction',file,true),send);host.append(directPanel);
- if(payment?.status==='pending')options.hidden=true;
+ if(payment?.status==='pending'||payment?.status==='approved')options.hidden=true;
 }
 async function downloadPaymentReceipt(payment,profile,user){
  const JsPDF=await loadPdfLibrary(),pdf=new JsPDF({orientation:'portrait',unit:'mm',format:'a4'}),left=16,right=194,name=[profile.first_names,profile.last_name].filter(Boolean).join(' ')||user.email||'Étudiant';let y=20;
