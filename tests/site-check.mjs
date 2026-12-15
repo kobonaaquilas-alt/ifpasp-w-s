@@ -101,11 +101,15 @@ try {
   await page.evaluate(() => {
     const template = document.querySelector("#ifpasp-private-dashboard-template");
     const space = document.querySelector("#espace");
+    let testPaymentStatus = "unpaid";
     window.supabase = { createClient: () => ({
+      auth: { getUser: async () => ({ data: { user: { id: "00000000-0000-4000-8000-000000000099", email: "test@example.com" } }, error: null }) },
+      rpc: async () => ({ data: [], error: null }),
       from: () => {
         const query = {
           select() { return this; }, is() { return this; }, eq() { return this; },
-          order() { return this; }, limit() { return this; },
+          order() { return this; }, limit() { return this; }, in() { return this; },
+          maybeSingle: async () => ({ data: { id: "00000000-0000-4000-8000-000000000099", payment_status: testPaymentStatus, enrollment_status: "validated", filiere: "Test" }, error: null }),
           then(resolve) { resolve({ data: [], error: null }); }
         };
         return query;
@@ -128,7 +132,17 @@ try {
     document.querySelector("#dashboard").classList.remove("hidden");
   });
   await page.waitForSelector("#ifpaspLmsStudent .lms-student-option", { timeout: 10000 });
-  assert(await page.locator("#ifpaspLmsStudent .lms-student-option").count() === 8, "Les options du compte étudiant ne sont pas restaurées après l’injection du tableau de bord.");
+  assert(await page.locator("#ifpaspLmsStudent .lms-student-option").count() === 1, "Un étudiant non payé doit uniquement voir Inscription et paiement.");
+  assert((await page.locator("#ifpaspLmsStudent .lms-student-option").innerText()).includes("Inscription et paiement"), "La rubrique Inscription et paiement doit rester accessible avant validation du paiement.");
+  await page.evaluate(() => document.querySelector("#dashboard").classList.add("hidden"));
+  await page.waitForTimeout(100);
+  await page.evaluate(() => {
+    testPaymentStatus = "paid";
+    document.querySelector("#studentView").classList.add("hidden");
+    document.querySelector("#dashboard").classList.remove("hidden");
+    document.querySelector("#studentView").classList.remove("hidden");
+  });
+  await page.waitForFunction(() => document.querySelectorAll("#ifpaspLmsStudent .lms-student-option").length === 8, { timeout: 10000 });
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
   await page.locator("#ifpasp-public-site .hero a").last().click();
