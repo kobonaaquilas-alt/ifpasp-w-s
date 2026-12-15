@@ -127,7 +127,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  ]);dashboard.append(b);});
  async function diplomaDirectory(host){
   host.replaceChildren();
-  const result=await db.from('student_diplomas').select('certificate_number,issued_at,profiles(first_names,last_name,email),training_programs(title)').order('issued_at',{ascending:false});
+  const result=await db.from('student_diplomas').select('certificate_number,issued_at,profiles(first_names,last_name,email),training_programs(title,domain)').order('issued_at',{ascending:false});
   if(result.error)throw result.error;
   if(!result.data?.length){host.append(note('Aucun diplôme n’a encore été délivré.'));return;}
   const wrap=node('div',{class:'lms-table-wrap'}),table=node('table',{class:'lms-admin-table'}),head=node('tr');
@@ -136,7 +136,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   for(const item of result.data){
    const tr=node('tr'),name=[item.profiles?.first_names,item.profiles?.last_name].filter(Boolean).join(' ')||item.profiles?.email||'Étudiant';
    tr.append(node('td',{text:item.certificate_number}),node('td',{text:name}),node('td',{text:item.training_programs?.title||'Formation'}),node('td',{text:new Date(item.issued_at).toLocaleDateString('fr-FR')}));
-   const verify=node('td');verify.append(node('a',{href:location.origin+'/?verifier-diplome='+encodeURIComponent(item.certificate_number),target:'_blank',rel:'noopener noreferrer',text:'Ouvrir la vérification'}));tr.append(verify);body.append(tr);
+   const verify=node('td');verify.append(node('a',{href:location.origin+'/?verifier-diplome='+encodeURIComponent(item.certificate_number),target:'_blank',rel:'noopener noreferrer',text:'Vérifier'}),button('PDF à imprimer',()=>downloadIssuedProgramDiploma({title:item.training_programs?.title||'Formation',domain:item.training_programs?.domain||'Formation professionnelle'},{certificate_number:item.certificate_number,issued_at:item.issued_at},name).catch(e=>message(host,e.message,true)),'secondary'));tr.append(verify);body.append(tr);
   }
   table.append(body);wrap.append(table);host.append(wrap,note('Les demandes de remise physique sont reçues et traitées dans la rubrique « Réclamations ».'));
  }
@@ -931,10 +931,13 @@ async function loadQrLibrary(){
  if(window.QRCode)return;
  await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=resolve;s.onerror=()=>reject(Error('Bibliothèque QR indisponible.'));document.head.append(s);});
 }
-async function downloadIssuedProgramDiploma(program,certificate){
- const {data:{user},error}=await db.auth.getUser();if(error||!user)throw Error('Session étudiant introuvable.');
- const pr=await db.from('profiles').select('last_name,first_names').eq('id',user.id).maybeSingle();if(pr.error)throw pr.error;
- const name=[pr.data?.first_names,pr.data?.last_name].filter(Boolean).join(' ').trim()||user.email||'Étudiant';
+async function downloadIssuedProgramDiploma(program,certificate,recipientName=null){
+ let name=recipientName||'';
+ if(!name){
+  const {data:{user},error}=await db.auth.getUser();if(error||!user)throw Error('Session étudiant introuvable.');
+  const pr=await db.from('profiles').select('last_name,first_names').eq('id',user.id).maybeSingle();if(pr.error)throw pr.error;
+  name=[pr.data?.first_names,pr.data?.last_name].filter(Boolean).join(' ').trim()||user.email||'Étudiant';
+ }
  const JsPDF=await loadPdfLibrary(),pdf=new JsPDF({orientation:'landscape',unit:'mm',format:'a4'}),w=297,h=210;
  pdf.setFillColor(250,250,247);pdf.rect(0,0,w,h,'F');pdf.setDrawColor(20,55,87);pdf.setLineWidth(1.4);pdf.rect(9,9,w-18,h-18);pdf.setLineWidth(.35);pdf.rect(13,13,w-26,h-26);
  pdf.setTextColor(20,55,87);pdf.setFont('times','bold');pdf.setFontSize(17);pdf.text('INSTITUT DE FORMATION PROFESSIONNELLE',w/2,30,{align:'center'});pdf.setFontSize(14);pdf.text('EN ARTS ET SCIENCES PLURIDISCIPLINAIRES — IFPASP-W',w/2,39,{align:'center'});
