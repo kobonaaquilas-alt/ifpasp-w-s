@@ -32,21 +32,16 @@ try {
   const accessibility = await page.evaluate(() => ({
     unlabeled: [...document.querySelectorAll('input:not([type="hidden"]),select,textarea')].filter(el => !el.labels?.length && !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")).length,
     imagesWithoutAlt: [...document.images].filter(img => !img.hasAttribute("alt")).length,
-    informativeImagesWithoutDescription: [...document.images].filter(img => !img.hasAttribute("alt") || (!img.alt.trim() && img.getAttribute("role") !== "presentation" && img.getAttribute("aria-hidden") !== "true" && !img.hasAttribute("data-decorative"))).length
+    informativeImagesWithoutDescription: [...document.images].filter(img => !img.hasAttribute("alt") || (!img.alt.trim() && img.getAttribute("role") !== "presentation" && img.getAttribute("aria-hidden") !== "true" && !img.hasAttribute("data-decorative"))).length,
+    language: document.documentElement.lang,
+    mainId: document.querySelector("main")?.id || "",
+    unsplashResponsive: [...document.querySelectorAll("#ifpasp-public-site img[src*='images.unsplash.com']")].every(img => !!img.getAttribute("srcset"))
   }));
   assert(accessibility.unlabeled === 0, "Des champs de formulaire n’ont pas de libellé accessible : " + accessibility.unlabeled);
   assert(accessibility.imagesWithoutAlt === 0 && accessibility.informativeImagesWithoutDescription === 0, "Des images informatives n’ont pas de texte alternatif descriptif.");
+  assert(accessibility.language === "fr" && accessibility.mainId === "main-content", "La langue française ou le repère du contenu principal est absent.");
+  assert(accessibility.unsplashResponsive, "Les images distantes ne disposent pas de variantes responsives.");
 
-  const publicAccessibility = await page.evaluate(() => ({
-    language: document.documentElement.lang,
-    mainId: document.querySelector("main")?.id || "",
-    imagesWithoutAlt: [...document.querySelectorAll("#ifpasp-public-site img")].filter(img => !img.hasAttribute("alt")),
-    unsplashResponsive: [...document.querySelectorAll("#ifpasp-public-site img[src*='images.unsplash.com']")].every(img => !!img.getAttribute("srcset"))
-  }));
-  assert(publicAccessibility.language === "fr", "La langue française n’est pas déclarée dans le document");
-  assert(publicAccessibility.mainId === "main-content", "Le contenu principal n’est pas identifié pour l’accessibilité");
-  assert(publicAccessibility.imagesWithoutAlt.length === 0, "Certaines images n’ont pas de texte alternatif");
-  assert(publicAccessibility.unsplashResponsive, "Les images distantes ne disposent pas de variantes responsives");
   const documentScroll = await page.evaluate(() => ({
     rootOverflow: getComputedStyle(document.documentElement).overflowY,
     rootBehavior: getComputedStyle(document.documentElement).scrollBehavior,
