@@ -236,7 +236,7 @@ root.innerHTML=`
 <label>Personne à contacter en cas d’urgence<input name="urgence"></label><label>Téléphone de la personne à contacter<input name="tel_urgence" type="tel"></label>
 </div></fieldset>
 <fieldset><legend>Niveau d’études et situation professionnelle</legend><div class="fields">
-<label>Dernier diplôme obtenu<input name="diplome"></label><label>Année d’obtention<input name="annee_diplome"></label>
+<label>Dernier diplôme obtenu<input name="diplome"></label><label>Année d’obtention<input name="annee_diplome" type="number" min="1950" max="2100" inputmode="numeric"></label>
 <label>Établissement fréquenté<input name="etablissement"></label><label>Profession actuelle<input name="profession"></label>
 <label>Employeur, le cas échéant<input name="employeur"></label>
 <div class="wide"><label>Situation actuelle *</label><div class="radio-row">${["Étudiant","Salarié","Indépendant","Sans emploi","Autre"].map(x=>'<label><input type="radio" name="situation" value="'+x+'" required> '+x+'</label>').join("")}</div></div>
