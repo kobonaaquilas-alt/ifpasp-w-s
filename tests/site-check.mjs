@@ -112,8 +112,10 @@ try {
   assert(lmsSource.includes("pdf.addImage(dataUrl") && lmsSource.includes("createSignedUrl(templatePath"), "Le modèle image n'est pas intégré au relevé PDF de l'étudiant");
   assert(lmsSource.includes("Progression de la formation :") && lmsSource.includes("await renderDiplomaCenter(diplomaPage)"), "La progression du cursus ou le chargement du centre des diplômes est incomplet");
   assert(lmsSource.includes("Attestations et diplômes") && lmsSource.includes("issue_program_diploma") && lmsSource.includes("Demander le diplôme physique"), "Le parcours de délivrance et de demande du diplôme est incomplet");
-  assert(lmsSource.includes("Télécharger ma fiche d’inscription (PDF)") && lmsSource.includes("Mon dossier d’inscription"), "La consultation et le téléchargement PDF de la fiche d’inscription sont absents");
+  assert(lmsSource.includes("Télécharger ma fiche d’inscription (PDF)") && lmsSource.includes("Mon inscription — renseignements enregistrés"), "La consultation et le téléchargement PDF de la fiche d’inscription sont absents");
   assert(lmsSource.includes("lms-enrollment-choices") && lmsSource.includes("lms-enrollment-choice") && lmsSource.includes("const viewEnrollment=button") && lmsSource.includes("const downloadEnrollment=button") && lmsSource.includes("preview.hidden=true"), "Les deux options distinctes de la rubrique Inscription ne sont pas affichées clairement dès son ouverture");
+   assert(lmsSource.includes("lms-enrollment-readonly") && lmsSource.includes("lms-enrollment-data") && lmsSource.includes("Ces renseignements sont ceux transmis lors de votre inscription") && lmsSource.includes("A. État civil") && lmsSource.includes("B. Niveau d’études et situation professionnelle"), "La consultation en lecture seule des renseignements complets du formulaire d’inscription est absente");
+   assert(lmsSource.includes("pdf.save(") && lmsSource.includes("Fiche-inscription-IFPASP-W-") && lmsSource.includes("downloadEnrollmentPdf"), "La génération et le téléchargement du PDF de la fiche d’inscription sont absents");
   assert(lmsSource.includes("verify_ifpasp_diploma") && lmsSource.includes("new QRCode") && lmsSource.includes("Scanner pour vérifier"), "Le QR code et la vérification publique du diplôme sont absents");
 
 
