@@ -97,7 +97,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   {id:'exams',icon:'▣',title:'Examen',desc:'Programmer un examen indépendant ou consulter les examens programmés.',count:null,cls:'violet'},
   {id:'claims',icon:'✉',title:'Réclamations',desc:'Consulter et traiter les demandes des étudiants.',count:null,cls:'rose'},
   {id:'reviews',icon:'✓',title:'Copies à corriger',desc:'Évaluations nécessitant une correction manuelle.',count:null,cls:'amber'},
-  {id:'transcript',icon:'▤',title:'Modèle de relevé provisoire',desc:'Configurer le document PDF remis aux étudiants.',count:null,cls:'teal'}
+  {id:'transcript',icon:'▤',title:'Modèle de relevé provisoire',desc:'Configurer le document PDF remis aux étudiants.',count:null,cls:'teal'},
+  {id:'diplomas',icon:'🏅',title:'Diplômes délivrés',desc:'Consulter les diplômes émis et leurs numéros uniques.',count:null,cls:'amber'}
  ];
  const goHome=()=>{view.hidden=true;dashboard.hidden=false;view.replaceChildren();};
  async function openView(id){
@@ -115,6 +116,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
    if(id==='claims')await claimManager(body);
    if(id==='reviews')await reviewQueue(body);
    if(id==='transcript')await transcriptTemplateManager(body);
+   if(id==='diplomas')await diplomaDirectory(body);
    jumpTo(view);
   }catch(e){body.append(note(e.message||'Chargement impossible.',true));jumpTo(view);}
  }
@@ -123,6 +125,21 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   m.count===null?null:node('span',{class:'tile-count',text:String(m.count)}),
   node('strong',{text:m.title}),node('small',{text:m.desc})
  ]);dashboard.append(b);});
+ async function diplomaDirectory(host){
+  host.replaceChildren();
+  const result=await db.from('student_diplomas').select('certificate_number,issued_at,profiles(first_names,last_name,email),training_programs(title)').order('issued_at',{ascending:false});
+  if(result.error)throw result.error;
+  if(!result.data?.length){host.append(note('Aucun diplôme n’a encore été délivré.'));return;}
+  const wrap=node('div',{class:'lms-table-wrap'}),table=node('table',{class:'lms-admin-table'}),head=node('tr');
+  ['Numéro unique','Étudiant','Formation','Date de délivrance','Vérification'].forEach(x=>head.append(node('th',{text:x})));
+  const thead=node('thead');thead.append(head);table.append(thead);const body=node('tbody');
+  for(const item of result.data){
+   const tr=node('tr'),name=[item.profiles?.first_names,item.profiles?.last_name].filter(Boolean).join(' ')||item.profiles?.email||'Étudiant';
+   tr.append(node('td',{text:item.certificate_number}),node('td',{text:name}),node('td',{text:item.training_programs?.title||'Formation'}),node('td',{text:new Date(item.issued_at).toLocaleDateString('fr-FR')}));
+   const verify=node('td');verify.append(node('a',{href:location.origin+'/?verifier-diplome='+encodeURIComponent(item.certificate_number),target:'_blank',rel:'noopener noreferrer',text:'Ouvrir la vérification'}));tr.append(verify);body.append(tr);
+  }
+  table.append(body);wrap.append(table);host.append(wrap,note('Les demandes de remise physique sont reçues et traitées dans la rubrique « Réclamations ».'));
+ }
  async function transcriptTemplateManager(host){
   host.replaceChildren();
   const id='00000000-0000-4000-8000-000000000001';
@@ -234,7 +251,7 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   const showStudent=x=>{
    directory.hidden=true;detail.hidden=false;detail.replaceChildren(button('← Retour à la liste des filières',()=>{detail.hidden=true;directory.hidden=false;jumpTo(directory);},'secondary'));
    detail.append(node('h4',{text:[x.first_names,x.last_name].filter(Boolean).join(' ')||'Étudiant'}),node('p',{class:'lms-meta',text:x.email||'Adresse e-mail non renseignée'}));
-   const fields=[['Nom',x.last_name],['Prénoms',x.first_names],['E-mail',x.email],['Téléphone',x.phone],['WhatsApp',x.whatsapp],['Date de naissance',x.birth_date],['Lieu de naissance',x.birth_place],['Genre',x.gender],['Nationalité',x.nationality],['Adresse',x.address],['Filière',x.filiere],['Parcours',x.parcours],['Niveau',x.study_level],['Année académique',x.academic_year],['Dernier diplôme',x.last_diploma],['Année du diplôme',x.diploma_year],['Statut d’inscription',x.enrollment_status],['Date d’inscription',x.created_at?new Date(x.created_at).toLocaleDateString('fr-FR'):null]];
+   const fields=[['Nom',x.last_name],['Prénoms',x.first_names],['E-mail',x.email],['Téléphone',x.phone],['WhatsApp',x.whatsapp],['Date de naissance',x.birth_date],['Lieu de naissance',x.birth_place],['Genre',x.gender],['Nationalité',x.nationality],['Adresse',x.address],['Filière',x.filiere],['Parcours',x.parcours],['Niveau',x.study_level],['Année académique',x.academic_year],['Dernier diplôme',x.last_diploma],['Année du diplôme',x.diploma_year],['Établissement fréquenté',x.previous_establishment],['Situation matrimoniale',x.marital_status],['Personne à contacter en urgence',x.emergency_contact_name],['Téléphone urgence',x.emergency_contact_phone],['Profession actuelle',x.current_profession],['Employeur',x.employer],['Situation professionnelle',x.current_situation],['Spécialité choisie',x.selected_specialty],['Objectif professionnel',x.career_objective],['Format de formation',x.training_format],['Modalité pédagogique',x.teaching_mode],['Horaire souhaité',x.preferred_schedule],['Module à la carte',x.custom_module],['Durée souhaitée',x.desired_duration],['Nombre d’heures',x.desired_hours],['Statut d’inscription',x.enrollment_status],['Date d’inscription',x.created_at?new Date(x.created_at).toLocaleDateString('fr-FR'):null]];
    const grid=node('div',{class:'lms-profile-grid'});fields.filter(z=>z[1]!==null&&z[1]!==undefined&&String(z[1]).trim()!=='').forEach(z=>grid.append(node('div',{class:'lms-profile-item'},[node('small',{text:z[0]}),node('strong',{text:String(z[1])})])));detail.append(grid);jumpTo(detail);
   };
   [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr')).forEach(([f,arr])=>{
