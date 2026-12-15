@@ -30,6 +30,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Construire et publier le site sur Cloudflare
         run: |
+          LATEST_MAIN="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$GITHUB_SHA" != "$LATEST_MAIN" ]; then echo "Build ignoré : un commit plus récent existe sur main."; exit 0; fi
           chmod +x build.sh
           ./build.sh
           npx wrangler deploy
