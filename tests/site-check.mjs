@@ -129,6 +129,7 @@ try {
    assert(lmsSource.includes("archived_at") && lmsSource.includes("showPastProgram") && lmsSource.includes("showPastExam"), "Le classement et la consultation des contenus archivés sont absents");
    assert(lmsSource.includes("Les examens déjà soumis ont été retirés de cette liste") && lmsSource.includes("completedExamIds"), "Les examens déjà soumis ne sont pas retirés du compte étudiant");
   assert(lmsSource.includes("verify_ifpasp_diploma") && lmsSource.includes("new QRCode") && lmsSource.includes("Scanner pour vérifier"), "Le QR code et la vérification publique du diplôme sont absents");
+  assert(lmsSource.includes("Valider le dossier d’inscription") && lmsSource.includes("update({enrollment_status:'validated'})"), "La validation manuelle des dossiers étudiants par l’administration est absente");
 
 
   // Le test d'authentification dépend de la disponibilité de Supabase ;
