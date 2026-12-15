@@ -249,7 +249,7 @@ window.addEventListener("ifpasp:student-registration",async event=>{
  say("Création du compte et enregistrement de votre profil étudiant…");
  try{
   const c=await client();
-  const identity=String(application.identite||"").trim().split(/\\s+/);
+  const identity=String(application.identite||"").trim().split(/\s+/);
   const metadata={
    last_name:identity[0]||"",first_names:identity.slice(1).join(" "),
    birth_date:application.naissance||"",birth_place:application.lieu_naissance||"",
