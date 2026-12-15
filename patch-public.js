@@ -35,5 +35,17 @@ html = html.replace(/<img[^>]*>/gi, tag => {
 });
 html = html.replace("</head>", '<style>:focus-visible{outline:3px solid #b68d4c!important;outline-offset:3px!important}</style></head>');
 
+// En-têtes HTTP de sécurité pour toutes les ressources statiques Cloudflare Workers.
+// Pas de CSP strict afin de préserver Supabase Auth et les médias externes.
+fs.writeFileSync("public/_headers", [
+  "/*",
+  "  X-Content-Type-Options: nosniff",
+  "  Referrer-Policy: strict-origin-when-cross-origin",
+  "  X-Frame-Options: DENY",
+  "  Permissions-Policy: camera=(), microphone=(), geolocation=()",
+  "  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload",
+  ""
+].join("\n"));
+
 fs.writeFileSync(file, html);
 console.log("Corrections éditoriales, SEO et accessibilité appliquées à index.html.");
