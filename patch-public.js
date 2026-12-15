@@ -11,7 +11,7 @@ html = html
   .replaceAll("institutaliama.tg@gmail.com", "")
   .replaceAll("✉", "")
   .replaceAll("© IFPASP-W. Tous droits réservés.", "© IFPASP-W. Tous droits réservés.");
-html = html.replace(/<title>[\s\\S]*?<\/title>/i, "<title>IFPASP-W | Institut de formation professionnelle à Kara</title>");
+html = html.replace(/<title>[\s\S]*?<\/title>/i, "<title>IFPASP-W | Institut de formation professionnelle à Kara</title>");
 if (!/<title>/i.test(html)) html = html.replace("</head>", "<title>IFPASP-W | Institut de formation professionnelle à Kara</title></head>");
 const description = "Découvrez l’Institut de Formation Professionnelle en Arts et Sciences Pluridisciplinaires (IFPASP-W), ses formations et les modalités d’admission à Kara-Tomdè, Togo.";
 if (/<meta\s+name=[\"']description[\"'][^>]*>/i.test(html)) {
