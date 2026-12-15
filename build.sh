@@ -4,6 +4,7 @@ node patch-lms.js
 node --check auth-portal.js
 node --check institutional-content.js
 node --check lms-portal.js
+node --check patch-public.js
 mkdir -p public
 unzip -o 'IFPASP-Ws-portail-final(2).zip' -d public
 node patch-public.js
