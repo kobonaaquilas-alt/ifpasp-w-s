@@ -28,6 +28,17 @@ try {
     await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
   }
   await page.waitForTimeout(1500);
+  assert(await page.locator('script[src^="/quality-enhancements.js"]').count() === 1, "Le module d’accessibilité et d’optimisation des images est absent");
+  const publicAccessibility = await page.evaluate(() => ({
+    language: document.documentElement.lang,
+    mainId: document.querySelector("main")?.id || "",
+    imagesWithoutAlt: [...document.querySelectorAll("#ifpasp-public-site img")].filter(img => !img.hasAttribute("alt")),
+    unsplashResponsive: [...document.querySelectorAll("#ifpasp-public-site img[src*='images.unsplash.com']")].every(img => !!img.getAttribute("srcset"))
+  }));
+  assert(publicAccessibility.language === "fr", "La langue française n’est pas déclarée dans le document");
+  assert(publicAccessibility.mainId === "main-content", "Le contenu principal n’est pas identifié pour l’accessibilité");
+  assert(publicAccessibility.imagesWithoutAlt.length === 0, "Certaines images n’ont pas de texte alternatif");
+  assert(publicAccessibility.unsplashResponsive, "Les images distantes ne disposent pas de variantes responsives");
   const documentScroll = await page.evaluate(() => ({
     rootOverflow: getComputedStyle(document.documentElement).overflowY,
     rootBehavior: getComputedStyle(document.documentElement).scrollBehavior,
@@ -48,6 +59,8 @@ try {
   assert(await page.locator("#ifpasp-application").count() === 1, "Formulaire d'inscription absent");
   assert(await page.locator("#inscription").evaluate(el => el.hidden), "Le formulaire doit être masqué avant inscription");
   await page.locator("#ifpasp-public-site .hero a").last().click();
+  const formAccessibility = await page.evaluate(() => [...document.querySelectorAll("#ifpasp-public-site input:not([type=hidden]),#ifpasp-public-site select,#ifpasp-public-site textarea")].filter(el => !el.labels?.length && !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")).map(el => el.name || el.id || el.type));
+  assert(formAccessibility.length === 0, "Des champs de formulaire n’ont pas de libellé accessible : " + formAccessibility.join(", "));
   assert(!(await page.locator("#inscription").evaluate(el => el.hidden)), "Le formulaire ne s’affiche pas après le clic sur Inscription");
   let signupRequests = 0;
   page.on("request", request => { if (request.url().includes("/auth/v1/signup")) signupRequests++; });
@@ -187,6 +200,7 @@ try {
   }
   await page.locator("#ifpasp-public-site .menu").click();
   assert(await page.locator("#ifpasp-public-site nav").evaluate(el => el.classList.contains("open")), "Le menu mobile ne s'ouvre pas");
+  assert(await page.locator("#ifpasp-public-site .menu").getAttribute("aria-expanded") === "true", "L’état du menu mobile n’est pas annoncé aux lecteurs d’écran");
   await page.locator('#ifpasp-public-site nav a[href="#formations"]').click();
   assert(!(await page.locator("#ifpasp-public-site nav").evaluate(el => el.classList.contains("open"))), "Le menu mobile ne se referme pas après sélection");
   await page.locator('#ifpasp-public-site .hero a[href="#inscription"]').click();
