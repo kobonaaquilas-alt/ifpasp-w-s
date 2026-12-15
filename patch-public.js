@@ -38,6 +38,10 @@ html = html.replace("</head>", '<style>:focus-visible{outline:3px solid #b68d4c!
 // En-têtes HTTP de sécurité pour toutes les ressources statiques Cloudflare Workers.
 // Pas de CSP strict afin de préserver Supabase Auth et les médias externes.
 fs.writeFileSync("public/_headers", [
+  "/",
+  "  Cache-Control: no-store, max-age=0, must-revalidate",
+  "/index.html",
+  "  Cache-Control: no-store, max-age=0, must-revalidate",
   "/*",
   "  X-Content-Type-Options: nosniff",
   "  Referrer-Policy: strict-origin-when-cross-origin",
