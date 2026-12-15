@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ifpasp-w-production-deploy
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
