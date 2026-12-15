@@ -873,7 +873,7 @@ async function renderStudent(root){
  pages.set('profile',profilePage);pages.set('school',schoolPage);pages.set('subjects',subjectsPage);pages.set('exams',examsPage);pages.set('claims',claimsPage);
  pages.set('enrollment-sheet',enrollmentPage);
  pages.set('diplomas',diplomaPage);
- renderDiplomaCenter(diplomaPage);
+ await renderDiplomaCenter(diplomaPage);
 }
 
 async function renderDiplomaCenter(host){
