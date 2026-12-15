@@ -15,3 +15,4 @@ cp institutional-content.js public/institutional-content.js
 cp quality-enhancements.js public/quality-enhancements.js
 VERSION="$(git rev-parse --short HEAD)"
 sed -i "s#</body>#<script defer src=\\"/institutional-content.js?v=${VERSION}\\"></script><script defer src=\\"/auth-portal.js?v=${VERSION}\\"></script><script defer src=\\"/lms-portal.js?v=${VERSION}\\"></script></body>#" public/index.html
+sed -i "s#</body>#<script defer src=\\\"/quality-enhancements.js?v=${VERSION}\\\"></script></body>#" public/index.html
