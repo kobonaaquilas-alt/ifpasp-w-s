@@ -130,6 +130,11 @@ try {
   assert(await page.locator("#ifpaspLmsStudent .lms-student-option").count() === 8, "Les options du compte étudiant ne sont pas restaurées après l’injection du tableau de bord.");
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
+  await page.locator("#ifpasp-public-site .hero a").last().click();
+  await page.locator('#ifpasp-account-step input[name="account_email"]').fill("test-portail-restaure@example.com");
+  await page.locator('#ifpasp-account-step input[name="account_password"]').fill("TestPortail!2026");
+  await page.locator('#ifpasp-account-step input[name="account_password_confirm"]').fill("TestPortail!2026");
+  await page.locator('#ifpasp-account-step button[type="submit"]').click();
 
   assert(await page.locator('script[src^="/auth-portal.js"]').count() === 1, "Module de connexion absent");
   assert(await page.locator('script[src^="/lms-portal.js"]').count() === 1, "Module de formation en ligne absent");
