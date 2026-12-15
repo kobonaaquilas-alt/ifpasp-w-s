@@ -47,17 +47,23 @@
   };
   const enhance = root => {
     labelControls(root);
-    $$("img",root).forEach((img,i)=>{
-      if(!img.hasAttribute("alt")){
+    $$("img",root).forEach(img=>{
+      const src=img.getAttribute("src")||"";
+      const decorative=img.getAttribute("role")==="presentation" || img.getAttribute("aria-hidden")==="true" || img.hasAttribute("data-decorative");
+      if(!img.hasAttribute("alt") || (!img.alt.trim() && !decorative)){
         const caption=img.closest("figure")?.querySelector("figcaption")?.textContent?.trim();
-        img.alt=caption || (img.classList.contains("institution-logo")?"Logo de l’IFPASP-W":"");
+        const card=img.closest(".domain,.domain-card,article,.hero,header");
+        const heading=card?.querySelector("h1,h2,h3,h4")?.textContent?.trim();
+        const path=src.split("?")[0].split("/").pop()?.replace(/[-_]+/g," ").replace(/\\.(jpe?g|png|webp|avif|svg)$/i,"").trim();
+        img.alt=decorative?"":caption || (img.classList.contains("institution-logo")?"Logo officiel de l’IFPASP-W":heading?"Illustration : "+heading:src.includes("affiche")?"Affiche des formations de l’IFPASP-W":path?"Illustration : "+path:"Illustration de l’établissement et de ses formations");
       }
       img.decoding="async";
-      const isLogo=img.classList.contains("institution-logo");\n      if(!img.loading) img.loading=isLogo?"eager":"lazy";\n      if(isLogo) img.fetchPriority="high";
-      const src=img.getAttribute("src")||"";
-      if(src.includes("images.unsplash.com") && src.includes("w=1000") && !img.hasAttribute("srcset")){
-        img.srcset=[480,800,1200].map(w=>src.replace("w=1000","w="+w)+" "+w+"w").join(", ");
-        img.sizes=img.closest(".hero")?"(max-width: 700px) 100vw, 50vw":"(max-width: 700px) 100vw, 33vw";
+      const isHero=!!img.closest(".hero");
+      const isLogo=img.classList.contains("institution-logo");
+      if(isHero||isLogo){img.loading="eager";img.fetchPriority="high";} else if(!img.loading) img.loading="lazy";
+      if(src.includes("images.unsplash.com") && /[?&]w=1000(?:&|$)/.test(src) && !img.hasAttribute("srcset")){
+        img.srcset=[480,800,1200].map(w=>src.replace(/([?&])w=1000(?:&|$)/,"$1w="+w)+" "+w+"w").join(", ");
+        img.sizes=isHero?"(max-width: 700px) 100vw, 50vw":"(max-width: 700px) 100vw, 33vw";
       }
     });
     $$('a[target="_blank"]',root).forEach(a=>{
