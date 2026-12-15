@@ -188,9 +188,7 @@ try {
   await page.locator("#loginPassword").fill("MotDePasseTest123");
   assert(await page.locator("#loginEmail").inputValue() === "connexion-mobile@example.com", "Le champ e-mail de connexion est bloqué sur mobile");
   assert(await page.locator("#loginPassword").inputValue() === "MotDePasseTest123", "Le champ mot de passe de connexion est bloqué sur mobile");
-  await page.locator("#signupTab").click();
-  await page.locator("#contactEmail").fill("test-mobile@example.com");
-  assert(await page.locator("#contactEmail").inputValue() === "test-mobile@example.com", "La saisie dans le formulaire de création de compte est bloquée");
+  assert(await page.locator("#signupTab").evaluate(el => el.classList.contains("hidden")), "L'ancien onglet de création de compte doit rester masqué : l'inscription utilise désormais le formulaire en deux étapes dédié");
   await page.screenshot({ path: "artifacts/ifpasp-mobile.png", fullPage: true });
 
   if (errors.length) throw new Error("Erreurs JavaScript détectées :\n" + errors.join("\n"));
