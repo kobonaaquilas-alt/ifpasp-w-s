@@ -36,7 +36,7 @@ html = html.replace(/<img[^>]*>/gi, tag => {
 // Masquer la maquette source du ZIP jusqu’à la fin de l’initialisation.
 html = html.replace("</head>", `
 <style id="ifpasp-first-paint">html.ifpasp-booting body{visibility:hidden!important}</style>
-<script>document.documentElement.classList.add("ifpasp-booting");</script>
+<script>document.documentElement.classList.add("ifpasp-booting");document.addEventListener("DOMContentLoaded",()=>document.documentElement.classList.remove("ifpasp-booting"),{once:true});</script>
 <style>:focus-visible{outline:3px solid #b68d4c!important;outline-offset:3px!important}</style></head>`);
 
 // En-têtes HTTP de sécurité pour toutes les ressources statiques Cloudflare Workers.
