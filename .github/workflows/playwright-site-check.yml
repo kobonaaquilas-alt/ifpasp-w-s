@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ifpasp-w-production-deploy
+  group: ifpasp-w-production-deploy-v2
   cancel-in-progress: true
 
 permissions:
@@ -26,8 +26,8 @@ jobs:
           node-version: 22
       - name: Installer Playwright et Wrangler
         run: |
-          npm install --no-save playwright wrangler
-          npx playwright install --with-deps chromium
+          npm install --no-save --no-audit --no-fund playwright wrangler
+          npx playwright install chromium
       - name: Construire et publier le site sur Cloudflare
         run: |
           LATEST_MAIN="$(git ls-remote origin refs/heads/main | cut -f1)"
