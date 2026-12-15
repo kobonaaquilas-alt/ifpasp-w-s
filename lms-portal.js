@@ -751,7 +751,8 @@ async function renderStudent(root){
   {id:'subjects',icon:'▦',title:'Mes matières',desc:'Mes matières et mes résultats par semestre.'},
   {id:'exams',icon:'▣',title:'Mes examens',desc:'Mes examens programmés et mes compositions.'},
   {id:'claims',icon:'✉',title:'Réclamations',desc:'Envoyer une demande et suivre son traitement.'},
-  {id:'enrollment-sheet',icon:'▧',title:'Ma fiche d’inscription',desc:'Consulter, télécharger ou imprimer ma fiche officielle.'}
+  {id:'enrollment-sheet',icon:'▧',title:'Inscription',desc:'Voir mon inscription et imprimer ma fiche officielle.'},
+  {id:'diplomas',icon:'🏅',title:'Attestations et diplômes',desc:'Suivre mon admissibilité et obtenir mon diplôme.'}
  ];
  const style=node('style');style.textContent=`
  #ifpaspLmsStudent .lms-student-home{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:8px 0 24px}
@@ -792,7 +793,7 @@ async function renderStudent(root){
  if(!examsPage.childNodes.length)examsPage.append(note('Aucun examen n’est actuellement programmé pour votre profil.'));
  if(!claimsPage.childNodes.length)claimsPage.append(note('Aucune réclamation enregistrée.'));
 
- const enrollmentPage=node('div'),application=user?.user_metadata?.student_application||{};
+ const enrollmentPage=node('div'),diplomaPage=node('div'),application=user?.user_metadata?.student_application||{};
  const escHtml=v=>String(v??'—').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const val=(k,f='—')=>application[k]!==undefined&&application[k]!==''?application[k]:f;
  const rows=items=>items.map(([k,v])=>'<tr><th>'+escHtml(k)+'</th><td>'+escHtml(v||'—')+'</td></tr>').join('');
@@ -811,14 +812,95 @@ async function renderStudent(root){
   return html;
  };
  enrollmentPage.append(node('p',{class:'lms-intro',text:'Votre fiche reprend les renseignements fournis lors de votre inscription. Vérifiez les informations avant impression.'}));
- enrollmentPage.append(node('div',{class:'lms-actions'},button('Télécharger / Imprimer ma fiche PDF',()=>{const w=window.open('','_blank');if(!w){message(enrollmentPage,'Autorisez les fenêtres contextuelles pour imprimer votre fiche.',true);return;}w.document.open();w.document.write(makeSheet());w.document.close();setTimeout(()=>w.print(),500);},'primary')));
+ enrollmentPage.append(node('div',{class:'lms-actions'},button('Voir mon inscription',()=>jumpTo(preview),'secondary'),button('Imprimer ma fiche d’inscription',()=>{const w=window.open('','_blank');if(!w){message(enrollmentPage,'Autorisez les fenêtres contextuelles pour imprimer votre fiche.',true);return;}w.document.open();w.document.write(makeSheet());w.document.close();setTimeout(()=>w.print(),500);},'primary')));
  const preview=node('div',{class:'lms-card'});preview.append(node('h4',{text:'Aperçu du dossier'}));
  [['Nom et prénoms',identity],['Domaine',domain],['Formation',val('module',p.parcours||'—')],['Format',val('format')],['Statut',p.enrollment_status==='validated'?'Inscription validée':'En attente de validation']].forEach(([k,v])=>preview.append(node('p',{class:'lms-meta',text:k+' : '+v})));
  enrollmentPage.append(preview);
 
  pages.set('profile',profilePage);pages.set('school',schoolPage);pages.set('subjects',subjectsPage);pages.set('exams',examsPage);pages.set('claims',claimsPage);
  pages.set('enrollment-sheet',enrollmentPage);
+ pages.set('diplomas',diplomaPage);
+ renderDiplomaCenter(diplomaPage);
 }
+
+async function renderDiplomaCenter(host){
+ host.replaceChildren();
+ host.append(node('p',{class:'lms-intro',text:'Chaque diplôme est délivré après validation de toutes les séances de la formation et réussite de son examen final de synthèse.'}));
+ const me=await db.auth.getUser(),user=me.data?.user;if(!user){host.append(note('Session étudiant introuvable.',true));return;}
+ const pr=await db.from('profiles').select('filiere,parcours,study_level,enrollment_status').eq('id',user.id).maybeSingle();if(pr.error)throw pr.error;
+ const student=pr.data;if(student?.enrollment_status!=='validated'){host.append(note('Terminez et validez votre inscription avant de suivre votre admissibilité au diplôme.',true));return;}
+ const result=await db.from('training_programs').select('*').eq('is_published',true).order('created_at',{ascending:false});if(result.error)throw result.error;
+ const programs=(result.data||[]).filter(x=>(!x.filiere||x.filiere===student.filiere)&&(!x.parcours||x.parcours===student.parcours)&&(!x.study_level||x.study_level===student.study_level));
+ if(!programs.length){host.append(note('Aucune formation publiée ne correspond à votre inscription.'));return;}
+ for(const program of programs){
+  const progress=await db.rpc('get_training_program_progress',{p_program_id:program.id});if(progress.error)throw progress.error;
+  const sessions=progress.data?.sessions||[],passed=sessions.filter(x=>x.passed).length,total=sessions.length,pct=total?Math.round(passed/total*100):0;
+  const final=await db.from('final_exams').select('id,title').eq('program_id',program.id).eq('is_published',true).order('created_at',{ascending:false}).limit(1);if(final.error)throw final.error;
+  let finalPassed=false,certificate=null;
+  if(final.data?.[0]){
+   const examId=final.data[0].id;
+   const [a,b,cert]=await Promise.all([
+    db.from('final_exam_attempts').select('passed,status').eq('final_exam_id',examId).eq('student_id',user.id),
+    db.from('paper_exam_attempts').select('status').eq('final_exam_id',examId).eq('student_id',user.id),
+    db.from('student_diplomas').select('certificate_number,issued_at').eq('program_id',program.id).eq('student_id',user.id).maybeSingle()
+   ]);
+   if(a.error)throw a.error;if(b.error)throw b.error;if(cert.error)throw cert.error;
+   finalPassed=(a.data||[]).some(x=>x.passed===true||x.status==='passed')||(b.data||[]).some(x=>x.status==='passed');certificate=cert.data;
+  }
+  const allSessions=total>0&&passed===total,eligible=allSessions&&finalPassed&&!!final.data?.[0];
+  const card=node('article',{class:'lms-card'});
+  card.append(node('h4',{text:program.title}),node('p',{class:'lms-meta',text:(program.domain||'Formation professionnelle')+' · '+passed+'/'+total+' séances validées · '+pct+' %'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+pct+'%'})));
+  if(!allSessions)card.append(note('Terminez et validez les '+Math.max(0,total-passed)+' séance(s) restante(s) avant de demander le diplôme.'));
+  else if(!final.data?.[0])card.append(note('L’examen final de synthèse n’est pas encore publié par l’administration.'));
+  else if(!finalPassed)card.append(note('Toutes les séances sont validées. Vous devez encore réussir : '+final.data[0].title+'.'));
+  else card.append(note('Conditions remplies : toutes les séances et l’examen final sont validés.'));
+  if(eligible){
+   if(certificate)card.append(note('Diplôme délivré · N° '+certificate.certificate_number));
+   card.append(button(certificate?'Télécharger mon diplôme PDF':'Générer et télécharger mon diplôme PDF',async()=>{
+    try{
+     const issued=await db.rpc('issue_program_diploma',{p_program_id:program.id});if(issued.error)throw issued.error;
+     await downloadIssuedProgramDiploma(program,issued.data);
+     message(card,'Diplôme généré. Numéro : '+issued.data.certificate_number);
+    }catch(e){message(card,e.message||'Génération impossible.',true);}
+   },'primary'));
+   card.append(button('Demander le diplôme physique',async()=>{
+    try{
+     const issued=await db.rpc('issue_program_diploma',{p_program_id:program.id});if(issued.error)throw issued.error;
+     const saved=await db.from('student_claims').insert({student_id:user.id,subject:'Demande de diplôme physique — '+program.title,message:'Je demande l’impression et la remise de mon diplôme physique. Numéro du diplôme : '+issued.data.certificate_number});
+     if(saved.error)throw saved.error;message(card,'Votre demande de diplôme physique a été transmise à l’administration.');
+    }catch(e){message(card,e.message,true);}
+   },'secondary'));
+  }
+  host.append(card);
+ }
+}
+async function loadQrLibrary(){
+ if(window.QRCode)return;
+ await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=resolve;s.onerror=()=>reject(Error('Bibliothèque QR indisponible.'));document.head.append(s);});
+}
+async function downloadIssuedProgramDiploma(program,certificate){
+ const {data:{user},error}=await db.auth.getUser();if(error||!user)throw Error('Session étudiant introuvable.');
+ const pr=await db.from('profiles').select('last_name,first_names').eq('id',user.id).maybeSingle();if(pr.error)throw pr.error;
+ const name=[pr.data?.first_names,pr.data?.last_name].filter(Boolean).join(' ').trim()||user.email||'Étudiant';
+ const JsPDF=await loadPdfLibrary(),pdf=new JsPDF({orientation:'landscape',unit:'mm',format:'a4'}),w=297,h=210;
+ pdf.setFillColor(250,250,247);pdf.rect(0,0,w,h,'F');pdf.setDrawColor(20,55,87);pdf.setLineWidth(1.4);pdf.rect(9,9,w-18,h-18);pdf.setLineWidth(.35);pdf.rect(13,13,w-26,h-26);
+ pdf.setTextColor(20,55,87);pdf.setFont('times','bold');pdf.setFontSize(17);pdf.text('INSTITUT DE FORMATION PROFESSIONNELLE',w/2,30,{align:'center'});pdf.setFontSize(14);pdf.text('EN ARTS ET SCIENCES PLURIDISCIPLINAIRES — IFPASP-W',w/2,39,{align:'center'});
+ pdf.setDrawColor(181,143,67);pdf.setLineWidth(.8);pdf.line(55,47,w-55,47);pdf.setFontSize(29);pdf.setTextColor(153,116,45);pdf.text('DIPLÔME DE FORMATION',w/2,66,{align:'center'});
+ pdf.setFont('times','italic');pdf.setFontSize(15);pdf.setTextColor(55,65,75);pdf.text('Il est décerné à',w/2,83,{align:'center'});pdf.setFont('times','bold');pdf.setFontSize(25);pdf.setTextColor(20,55,87);pdf.text(name,w/2,101,{align:'center',maxWidth:235});
+ pdf.setFont('times','normal');pdf.setFontSize(14);pdf.setTextColor(55,65,75);pdf.text('pour avoir suivi et validé avec succès le programme de formation :',w/2,116,{align:'center'});pdf.setFont('times','bold');pdf.setFontSize(19);pdf.setTextColor(20,55,87);pdf.text(program.title,w/2,130,{align:'center',maxWidth:235});
+ pdf.setFont('times','normal');pdf.setFontSize(12);pdf.setTextColor(65,75,85);pdf.text('Domaine : '+(program.domain||'Formation générale'),w/2,142,{align:'center'});pdf.text('Toutes les séances et l’examen final de synthèse ont été validés.',w/2,151,{align:'center'});pdf.text('Délivré le '+new Date(certificate.issued_at||Date.now()).toLocaleDateString('fr-FR'),w/2,164,{align:'center'});
+ pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text('N° '+certificate.certificate_number,w/2,174,{align:'center'});pdf.setDrawColor(20,55,87);pdf.line(35,188,105,188);pdf.line(192,188,262,188);pdf.setFontSize(10);pdf.text('La Direction',70,194,{align:'center'});pdf.text('Le/la titulaire',227,194,{align:'center'});
+ try{await loadQrLibrary();const holder=document.createElement('div');holder.style.cssText='position:fixed;left:-10000px;top:-10000px';document.body.append(holder);const verifyUrl=location.origin+'/?verifier-diplome='+encodeURIComponent(certificate.certificate_number);new QRCode(holder,{text:verifyUrl,width:180,height:180,correctLevel:QRCode.CorrectLevel.M});await new Promise(resolve=>setTimeout(resolve,180));const canvas=holder.querySelector('canvas');if(canvas)pdf.addImage(canvas.toDataURL('image/png'),'PNG',252,145,27,27);holder.remove();pdf.setFontSize(7);pdf.text('Scanner pour vérifier',265.5,176,{align:'center'});}catch(e){console.warn('QR diploma',e);}
+ pdf.save('Diplome-IFPASP-W-'+certificate.certificate_number+'.pdf');
+}
+async function verifyDiplomaLink(){
+ const params=new URLSearchParams(location.search),number=params.get('verifier-diplome');if(!number)return;
+ const panel=document.createElement('section');panel.style.cssText='position:relative;z-index:99999;max-width:760px;margin:30px auto;padding:28px;background:#fff;border:1px solid #dce5ef;border-radius:14px;box-shadow:0 15px 40px rgba(15,38,66,.12);font:15px Arial,sans-serif;color:#173653';
+ panel.innerHTML='<h2 style="margin-top:0">Vérification d’un diplôme IFPASP-W</h2><p>Vérification du numéro : <strong></strong></p><div role="status">Vérification en cours…</div><button type="button" style="margin-top:16px;padding:10px 16px">Fermer</button>';
+ panel.querySelector('strong').textContent=number;panel.querySelector('button').onclick=()=>panel.remove();document.body.prepend(panel);
+ try{const c=await client(),r=await c.rpc('verify_ifpasp_diploma',{p_certificate_number:number});if(r.error)throw r.error;const d=r.data||{},status=panel.querySelector('[role=status]');if(d.valid){status.textContent='DIPLÔME AUTHENTIQUE — '+(d.student_name||'')+' · '+(d.program_title||'')+' · délivré le '+new Date(d.issued_at).toLocaleDateString('fr-FR')+' · '+d.certificate_number;}else status.textContent='Aucun diplôme valide ne correspond à ce numéro.';}catch(e){panel.querySelector('[role=status]').textContent='Vérification momentanément indisponible.';}
+}
+
 async function renderStudentContent(root){
  const me=await db.auth.getUser(),user=me.data?.user;
  const profile=user?await db.from('profiles').select('filiere,parcours,study_level,enrollment_status,academic_year,last_name,first_names').eq('id',user.id).maybeSingle():{data:null};
@@ -890,8 +972,7 @@ async function renderStudentContent(root){
  if(diplomaResult.error)throw diplomaResult.error;
  const cursusActions=node('div',{class:'lms-actions'});
  if(records.length)cursusActions.append(button('Télécharger mon relevé provisoire PDF',async()=>{try{await downloadTranscript(records,student,semesterCount);}catch(e){message(panel,e.message,true);}},'secondary'));
- if(diplomaResult.data?.eligible)cursusActions.append(button('Télécharger mon diplôme',async()=>{try{await downloadDiploma({title:student?.filiere||'Formation',domain:'Filière complète'});}catch(e){message(panel,e.message,true);}},'primary'));
- else panel.append(note('Le diplôme sera proposé uniquement après validation de toutes les matières de votre filière, tous semestres confondus.'));
+ panel.append(note('Le diplôme de chaque formation est délivré dans « Attestations et diplômes » après validation de toutes les séances et réussite de l’examen final.'));
  if(cursusActions.childNodes.length)panel.append(cursusActions);
  root.append(panel);
  if(!programs.length)root.append(note('Aucune formation en ligne publiée pour votre profil.'));
@@ -914,7 +995,8 @@ async function showProgram(card,p){
  const r=await db.rpc('get_training_program_progress',{p_program_id:p.id});
  if(r.error){d.append(note(r.error.message,true));return;}
  const allSessions=r.data.sessions||[],ss=allSessions.filter(s=>s.is_published),passed=ss.filter(s=>s.passed).length,total=allSessions.length;
- d.append(node('p',{class:'lms-meta',text:'Progression : '+passed+' / '+total+' séance(s) validée(s)'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+(total?passed/total*100:0)+'%'})));
+ const percentage=total?Math.round(passed/total*100):0;
+ d.append(node('p',{class:'lms-meta',text:'Progression : '+passed+' / '+total+' séance(s) validée(s) — '+percentage+' %'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+percentage+'%'})));
  for(const s of ss){
   const row=node('div',{class:'lms-card'+(!s.is_unlocked?' lms-lock':'')});
   const state=s.passed?'Validée · '+(s.best_score??'')+'/20':s.attempt_count>0?(s.last_status==='pending_review'?'Correction en attente':s.last_status==='started'?'Épreuve en cours':'Non validée'):s.is_unlocked?'À suivre':'Verrouillée';
@@ -1069,4 +1151,5 @@ async function openFinal(host,exam){
 }
 let mountedMode=null,observer=null;async function detectPortal(){const d=$('dashboard'),a=$('adminView'),s=$('studentView');if(!d)return;if(d.classList.contains('hidden')){mountedMode=null;return;}const av=!!a&&!a.classList.contains('hidden'),sv=!!s&&!s.classList.contains('hidden');if(!av&&!sv)return;const legacy=av?['courseForm','examForm','ifpaspAdminCourses','ifpaspAdminExams']:['ifpaspStudentCourses','ifpaspStudentExams'];legacy.forEach(id=>{const n=$(id);if(n&&!n.hidden){n.hidden=true;if(av&&n.tagName==='FORM'&&n.previousElementSibling&&!n.previousElementSibling.hidden)n.previousElementSibling.hidden=true;}});const mode=av;if(mountedMode===mode)return;mountedMode=mode;try{await client();mount(mode);}catch(x){mountedMode=null;console.error('IFPASP-W LMS',x);const host=$(av?'adminView':'studentView');if(host)host.append(note('Le chargement de cet espace a échoué. Rechargez la page.',true));}}function watchPortal(){if(observer||!document.body)return;const d=$('dashboard'),a=$('adminView'),s=$('studentView');if(!d)return;observer=new MutationObserver(()=>detectPortal());const config={attributes:true,attributeFilter:['class']};observer.observe(d,config);if(a)observer.observe(a,config);if(s)observer.observe(s,config);detectPortal();}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watchPortal,{once:true});else watchPortal();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',styles);else styles();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',verifyDiplomaLink,{once:true});else verifyDiplomaLink();
 })();
