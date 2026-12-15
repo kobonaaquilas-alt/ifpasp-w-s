@@ -750,7 +750,8 @@ async function renderStudent(root){
   {id:'school',icon:'▤',title:'Ma vie scolaire',desc:'Mon parcours, ma progression et mon diplôme.'},
   {id:'subjects',icon:'▦',title:'Mes matières',desc:'Mes matières et mes résultats par semestre.'},
   {id:'exams',icon:'▣',title:'Mes examens',desc:'Mes examens programmés et mes compositions.'},
-  {id:'claims',icon:'✉',title:'Réclamations',desc:'Envoyer une demande et suivre son traitement.'}
+  {id:'claims',icon:'✉',title:'Réclamations',desc:'Envoyer une demande et suivre son traitement.'},
+  {id:'enrollment-sheet',icon:'▧',title:'Ma fiche d’inscription',desc:'Consulter, télécharger ou imprimer ma fiche officielle.'}
  ];
  const style=node('style');style.textContent=`
  #ifpaspLmsStudent .lms-student-home{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:8px 0 24px}
@@ -790,7 +791,33 @@ async function renderStudent(root){
  if(!subjectsPage.childNodes.length)subjectsPage.append(note('Aucune matière n’est encore programmée pour votre profil.'));
  if(!examsPage.childNodes.length)examsPage.append(note('Aucun examen n’est actuellement programmé pour votre profil.'));
  if(!claimsPage.childNodes.length)claimsPage.append(note('Aucune réclamation enregistrée.'));
+
+ const enrollmentPage=node('div'),application=user?.user_metadata?.student_application||{};
+ const escHtml=v=>String(v??'—').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const val=(k,f='—')=>application[k]!==undefined&&application[k]!==''?application[k]:f;
+ const rows=items=>items.map(([k,v])=>'<tr><th>'+escHtml(k)+'</th><td>'+escHtml(v||'—')+'</td></tr>').join('');
+ const domains=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle'];
+ const rawDomain=val('domaine',p.filiere||'—'),domain=/^\d+$/.test(String(rawDomain))?domains[Number(rawDomain)]||rawDomain:rawDomain;
+ const identity=val('identite',[p.first_names,p.last_name].filter(Boolean).join(' ')||user?.email||'—');
+ const makeSheet=()=>{
+  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fiche d’inscription IFPASP-W</title><style>*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#172b40;max-width:850px;margin:24px auto;padding:0 20px}header{display:flex;align-items:center;gap:18px;border-bottom:3px solid #c5a45d;padding-bottom:14px;margin-bottom:18px}header img{width:92px;height:76px;object-fit:contain}h1{font-size:19px;margin:0 0 5px;color:#12395f}header p{margin:3px 0;color:#52657a;font-size:10px}.meta{display:flex;justify-content:space-between;gap:12px;margin:12px 0 18px;font-size:11px}h2{font-size:13px;background:#edf2f6;padding:8px;margin:16px 0 7px;color:#12395f}table{width:100%;border-collapse:collapse;margin-bottom:8px}th,td{border:1px solid #aeb9c4;padding:6px 8px;text-align:left;vertical-align:top}th{width:34%;background:#f8fafc}.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px}.sign div{border-top:1px solid #68798a;padding-top:7px;text-align:center;min-height:54px}.foot{border-top:1px solid #c8d0d8;margin-top:20px;padding-top:8px;text-align:center;color:#52657a;font-size:9px}@page{size:A4;margin:14mm}@media print{body{margin:0;padding:0;max-width:none}}</style></head><body>'+
+  '<header><img src="/assets/logo-ifpaspw.jpg" alt="Logo IFPASP-W"><div><h1>IFPASP-W’s</h1><p>INSTITUT DE FORMATION PROFESSIONNELLE EN ARTS ET SCIENCES PLURIDISCIPLINAIRES</p><p>Kara–Tomdè, route de Kétao, ancien JVA, villa collée à la mosquée Aladji-Ankou</p><p>WhatsApp : +228 90 00 54 72 · institutaliama.tg@gmail.com</p></div></header>'+
+  '<div class="meta"><strong>FICHE OFFICIELLE DE RENSEIGNEMENTS ET D’INSCRIPTION</strong><strong>N° : '+escHtml(user?.id?.slice(0,8)?.toUpperCase()||'À ATTRIBUER')+'</strong></div><div class="meta"><span>Étudiant : <b>'+escHtml(identity)+'</b></span><span>Éditée le : '+new Date().toLocaleDateString('fr-FR')+'</span></div>'+
+  '<h2>PIÈCE 2 — A. ÉTAT CIVIL</h2><table>'+rows([['Nom(s) et prénom(s)',identity],['Sexe',val('sexe')],['Date de naissance',val('naissance')],['Lieu de naissance',val('lieu_naissance')],['Nationalité',val('nationalite')],['Situation matrimoniale',val('matrimoniale')],['Adresse de résidence',val('adresse')],['Téléphone / WhatsApp',val('telephone')],['Adresse e-mail',val('email',user?.email||'—')],['Personne à contacter en cas d’urgence',val('urgence')],['Téléphone de la personne à contacter',val('tel_urgence')]])+'</table>'+
+  '<h2>PIÈCE 2 — B. NIVEAU D’ÉTUDES ET SITUATION PROFESSIONNELLE</h2><table>'+rows([['Dernier diplôme obtenu',val('diplome')],['Année d’obtention',val('annee_diplome')],['Établissement fréquenté',val('etablissement')],['Profession actuelle',val('profession')],['Employeur, le cas échéant',val('employeur')],['Situation actuelle',val('situation')]])+'</table>'+
+  '<h2>PIÈCE 3 — CHOIX DE LA FORMATION</h2><table>'+rows([['Domaine sélectionné',domain],['Intitulé de la formation / module',val('module',p.parcours||'—')],['Spécialité ou option',val('specialite')],['Objectif professionnel du candidat',val('objectif')]])+'</table>'+
+  '<h2>PIÈCE 4 — DURÉE, FORMAT ET MODALITÉS DE FORMATION</h2><table>'+rows([['Format de formation',val('format')],['Modalité pédagogique',val('modalite')],['Horaire souhaité',val('horaire')],['Module / compétence recherchée (à la carte)',val('carte')],['Durée souhaitée (à la carte)',val('duree_carte')],['Nombre d’heures souhaité',val('heures_carte')]])+'</table>'+
+  '<div class="sign"><div>Signature de l’étudiant</div><div>Réservé à l’administration<br>Visa, signature et cachet</div></div><div class="foot">IFPASP-W’s · Des formations professionnelles accessibles pour construire votre avenir · Document généré depuis l’espace étudiant.</div></body></html>';
+  return html;
+ };
+ enrollmentPage.append(node('p',{class:'lms-intro',text:'Votre fiche reprend les renseignements fournis lors de votre inscription. Vérifiez les informations avant impression.'}));
+ enrollmentPage.append(node('div',{class:'lms-actions'},button('Télécharger / Imprimer ma fiche PDF',()=>{const w=window.open('','_blank');if(!w){message(enrollmentPage,'Autorisez les fenêtres contextuelles pour imprimer votre fiche.',true);return;}w.document.open();w.document.write(makeSheet());w.document.close();setTimeout(()=>w.print(),500);},'primary')));
+ const preview=node('div',{class:'lms-card'});preview.append(node('h4',{text:'Aperçu du dossier'}));
+ [['Nom et prénoms',identity],['Domaine',domain],['Formation',val('module',p.parcours||'—')],['Format',val('format')],['Statut',p.enrollment_status==='validated'?'Inscription validée':'En attente de validation']].forEach(([k,v])=>preview.append(node('p',{class:'lms-meta',text:k+' : '+v})));
+ enrollmentPage.append(preview);
+
  pages.set('profile',profilePage);pages.set('school',schoolPage);pages.set('subjects',subjectsPage);pages.set('exams',examsPage);pages.set('claims',claimsPage);
+ pages.set('enrollment-sheet',enrollmentPage);
 }
 async function renderStudentContent(root){
  const me=await db.auth.getUser(),user=me.data?.user;
