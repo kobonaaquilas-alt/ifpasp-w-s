@@ -13,6 +13,10 @@ try {
   const response = await page.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 60000 });
   if (!response || !response.ok()) throw new Error("Site HTTP non valide : " + (response?.status() ?? "aucune réponse"));
   await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
+  const trackedHome = await page.request.get(baseURL + "?utm_source=chatgpt.com");
+  assert(trackedHome.ok(), "La page d’accueil renvoie une erreur avec le paramètre de suivi du lien partagé : " + trackedHome.status());
+  const trackedHtml = await trackedHome.text();
+  assert(trackedHtml.includes('id="ifpasp-public-site"'), "Le lien partagé ne renvoie pas la page d’accueil IFPASP-W.");
   const expectedVersion = (process.env.GITHUB_SHA || "").slice(0, 7);
   if (expectedVersion) {
     const deadline = Date.now() + 180000;
