@@ -65,8 +65,12 @@ try {
   assert(await page.locator("#ifpasp-public-site .brand img.institution-logo").getAttribute("src") === "/assets/logo-ifpaspw.jpg", "Logo officiel absent");
   assert((await page.locator("#ifpasp-public-site #atouts").evaluate(el => getComputedStyle(el).backgroundImage)).includes("linear-gradient") || (await page.locator("#ifpasp-public-site #atouts").evaluate(el => getComputedStyle(el).backgroundImage)).includes("/assets/affiche-filieres.webp"), "Fond graphique de la section Présentation absent");
   assert(await page.locator("#ifpasp-public-site .domain img").count() === 11, "Les images des domaines ont été supprimées");
-  assert(await page.locator("#dashboard").count() === 1, "Conteneur du tableau de bord non trouvé");
-  assert(await page.locator("#dashboard").evaluate(el => el.classList.contains("hidden")), "Le tableau de bord ne doit pas s'ouvrir automatiquement");
+  const privateDashboard = await page.locator("#ifpasp-private-dashboard-template").evaluate(el => ({
+    isTemplate: el instanceof HTMLTemplateElement,
+    containsDashboard: !!el.content.querySelector("#dashboard")
+  }));
+  assert(privateDashboard.isTemplate && privateDashboard.containsDashboard, "Le tableau de bord privé doit rester dans un modèle inerte avant connexion");
+  assert(await page.locator("#dashboard").count() === 0, "Le tableau de bord ne doit pas être présent dans la page publique avant authentification");
   assert(!(await page.locator("body").evaluate(el => el.classList.contains("ifpasp-portal-only"))), "La page publique doit rester active avant connexion");
 
   assert(await page.locator('script[src^="/auth-portal.js"]').count() === 1, "Module de connexion absent");
