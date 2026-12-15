@@ -894,7 +894,39 @@ async function renderStudent(root){
  `;
  enrollmentPage.append(enrollmentStyle,enrollmentChoices,preview);
  preview.append(node('div',{class:'lms-actions'},backToEnrollment));
- const previewTitle=node('h4',{text:'Mon dossier d’inscription'});preview.append(previewTitle);
+ const previewTitle=node('h4',{text:'Mon inscription — renseignements enregistrés'});preview.append(previewTitle);
+ const readOnlyIntro=node('p',{class:'lms-meta',text:'Ces renseignements sont ceux transmis lors de votre inscription. Ils sont consultables uniquement et ne peuvent pas être modifiés depuis cette page.'});preview.append(readOnlyIntro);
+ const readOnlyTable=node('div',{class:'lms-enrollment-readonly'});
+ const addReadOnlySection=(title,items)=>{
+  const section=node('section',{class:'lms-enrollment-readonly-section'});
+  section.append(node('h5',{text:title}));
+  const table=node('table',{class:'lms-enrollment-data'});
+  items.forEach(([label,value])=>{const tr=node('tr');tr.append(node('th',{text:label}),node('td',{text:String(value??'—')||'—'}));table.append(tr);});
+  section.append(table);readOnlyTable.append(section);
+ };
+ addReadOnlySection('A. État civil',[
+  ['Nom(s) et prénom(s)',identity],['Sexe',val('sexe')],['Date de naissance',val('naissance')],['Lieu de naissance',val('lieu_naissance')],['Nationalité',val('nationalite')],['Situation matrimoniale',val('matrimoniale')],['Adresse de résidence',val('adresse')],['Téléphone / WhatsApp',val('telephone')],['Adresse e-mail',val('email',user?.email||'—')],['Personne à contacter en cas d’urgence',val('urgence')],['Téléphone de la personne à contacter',val('tel_urgence')]
+ ]);
+ addReadOnlySection('B. Niveau d’études et situation professionnelle',[
+  ['Dernier diplôme obtenu',val('diplome')],['Année d’obtention',val('annee_diplome')],['Établissement fréquenté',val('etablissement')],['Profession actuelle',val('profession')],['Employeur, le cas échéant',val('employeur')],['Situation actuelle',val('situation')]
+ ]);
+ addReadOnlySection('Pièce 3 — Choix de la formation',[
+  ['Domaine sélectionné',domain],['Intitulé précis de la formation / module',val('module',p.parcours||'—')],['Spécialité ou option',val('specialite')],['Objectif professionnel du candidat',val('objectif')]
+ ]);
+ addReadOnlySection('Pièce 4 — Durée, format et modalités de formation',[
+  ['Format de formation',val('format')],['Modalité pédagogique',val('modalite')],['Horaire souhaité',val('horaire')],['Module ou compétence recherchée (formation à la carte)',val('carte')],['Durée souhaitée',val('duree_carte')],['Nombre d’heures souhaité',val('heures_carte')]
+ ]);
+ preview.append(readOnlyTable);
+ const readOnlyStyle=node('style');readOnlyStyle.textContent=`
+ #ifpaspLmsStudent .lms-enrollment-readonly-section{margin:18px 0}
+ #ifpaspLmsStudent .lms-enrollment-readonly-section h5{margin:0;padding:10px 12px;background:#edf2f6;color:#173b5c;font-size:14px}
+ #ifpaspLmsStudent .lms-enrollment-data{width:100%;border-collapse:collapse;font-size:13px}
+ #ifpaspLmsStudent .lms-enrollment-data th,#ifpaspLmsStudent .lms-enrollment-data td{border:1px solid #cbd4dd;padding:9px 11px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+ #ifpaspLmsStudent .lms-enrollment-data th{width:38%;background:#f8fafc;color:#344b65}
+ #ifpaspLmsStudent .lms-enrollment-data td{color:#1c334b;background:#fff}
+ @media(max-width:520px){#ifpaspLmsStudent .lms-enrollment-data{font-size:12px}#ifpaspLmsStudent .lms-enrollment-data th,#ifpaspLmsStudent .lms-enrollment-data td{padding:7px}}
+ `;
+ preview.append(readOnlyStyle);
 
 
  pages.set('profile',profilePage);pages.set('school',schoolPage);pages.set('subjects',subjectsPage);pages.set('exams',examsPage);pages.set('claims',claimsPage);
