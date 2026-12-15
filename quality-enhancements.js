@@ -28,16 +28,21 @@
   }
   const main=$("main");
   if(main&&!main.id) main.id="main-content";
+  let generatedFieldId=0;
   const labelControls = root => {
-    $$('input:not([type="hidden"]),select,textarea',root).forEach((el,i)=>{
+    $('input:not([type="hidden"]),select,textarea',root).forEach(el=>{
       if(el.labels?.length || el.hasAttribute("aria-label") || el.hasAttribute("aria-labelledby")) return;
-      if(!el.id) el.id="ifpasp-field-"+i+"-"+Math.random().toString(36).slice(2,7);
+      if(!el.id) {
+        do { generatedFieldId+=1; el.id="ifpasp-field-"+generatedFieldId; }
+        while($("#"+el.id) && $("#"+el.id)!==el);
+      }
       const label=document.createElement("label");
       label.className="ifpasp-sr-only"; label.htmlFor=el.id;
-      const form=el.closest("form");
-      const context=el.closest("label")?.textContent?.trim();
-      label.textContent=context || el.getAttribute("placeholder") || el.getAttribute("name")?.replace(/[_-]+/g," ") || "Champ de saisie";
-      (form||el.parentElement).insertBefore(label,el);
+      const fieldName=el.getAttribute("name") || el.id;
+      const readable=fieldName.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\\s+/g," ").trim();
+      const type=el.getAttribute("type");
+      label.textContent=el.getAttribute("aria-label") || el.getAttribute("placeholder") || readable || (type==="checkbox"?"Case à cocher":"Champ de saisie");
+      (el.closest("form")||el.parentElement).insertBefore(label,el);
     });
   };
   const enhance = root => {
@@ -48,7 +53,7 @@
         img.alt=caption || (img.classList.contains("institution-logo")?"Logo de l’IFPASP-W":"");
       }
       img.decoding="async";
-      if(!img.loading) img.loading="lazy";
+      const isLogo=img.classList.contains("institution-logo");\n      if(!img.loading) img.loading=isLogo?"eager":"lazy";\n      if(isLogo) img.fetchPriority="high";
       const src=img.getAttribute("src")||"";
       if(src.includes("images.unsplash.com") && src.includes("w=1000") && !img.hasAttribute("srcset")){
         img.srcset=[480,800,1200].map(w=>src.replace("w=1000","w="+w)+" "+w+"w").join(", ");
