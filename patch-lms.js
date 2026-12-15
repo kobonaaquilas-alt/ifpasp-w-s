@@ -97,5 +97,6 @@ const replacement = ` async function subjectManager(host){
   });
  }`;
 source = source.slice(0,start) + replacement + source.slice(end);
+source = source.replaceAll("IFPASP-W’s", "IFPASP-W").replaceAll("IFPASP-W's", "IFPASP-W");
 fs.writeFileSync(file,source);
 console.log('subjectManager remplacé.');
