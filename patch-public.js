@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const file = "public/index.html";
 let html = fs.readFileSync(file, "utf8");
+
 html = html
   .replaceAll("IFPASP-W’s", "IFPASP-W")
   .replaceAll("IFPASP-W's", "IFPASP-W")
@@ -9,19 +10,30 @@ html = html
   .replaceAll("Téléphone / WhatsApp+228", "Téléphone / WhatsApp : +228")
   .replaceAll("E-mailinstitutaliama.tg@gmail.com", "Contact par WhatsApp : +228 90 00 54 72")
   .replaceAll("institutaliama.tg@gmail.com", "")
-  .replaceAll("✉", "")
-  .replaceAll("© IFPASP-W. Tous droits réservés.", "© IFPASP-W. Tous droits réservés.");
-html = html.replace(/<title>[\s\S]*?<\/title>/i, "<title>IFPASP-W | Institut de formation professionnelle à Kara</title>");
-if (!/<title>/i.test(html)) html = html.replace("</head>", "<title>IFPASP-W | Institut de formation professionnelle à Kara</title></head>");
-const description = "Découvrez l’Institut de Formation Professionnelle en Arts et Sciences Pluridisciplinaires (IFPASP-W), ses formations et les modalités d’admission à Kara-Tomdè, Togo.";
-if (/<meta\s+name=[\"']description[\"'][^>]*>/i.test(html)) {
-  html = html.replace(/<meta\s+name=[\"']description[\"'][^>]*>/i, '<meta name="description" content="' + description + '">');
+  .replaceAll("✉", "");
+
+const title = "<title>IFPASP-W | Institut de formation professionnelle à Kara</title>";
+const titleStart = html.indexOf("<title>");
+if (titleStart >= 0) {
+  const titleEnd = html.indexOf("</title>", titleStart);
+  if (titleEnd >= 0) html = html.slice(0, titleStart) + title + html.slice(titleEnd + 8);
 } else {
-  html = html.replace("</head>", '<meta name="description" content="' + description + '"></head>');
+  html = html.replace("</head>", title + "</head>");
 }
-html = html.replace(/<img\b(?![^>]*\balt=)([^>]*)>/gi, '<img alt=""$1>');
-html = html.replace(/<img\b(?![^>]*\bdecoding=)([^>]*)>/gi, '<img decoding="async"$1>');
-html = html.replace(/<img\b(?![^>]*\bloading=)([^>]*)>/gi, '<img loading="lazy"$1>');
+
+const description = "Découvrez l’Institut de Formation Professionnelle en Arts et Sciences Pluridisciplinaires (IFPASP-W), ses formations et les modalités d’admission à Kara-Tomdè, Togo.";
+const descriptionMeta = '<meta name="description" content="' + description + '">';
+const oldDescription = html.match(/<meta name="description"[^>]*>/i);
+if (oldDescription) html = html.replace(oldDescription[0], descriptionMeta);
+else html = html.replace("</head>", descriptionMeta + "</head>");
+
+html = html.replace(/<img[^>]*>/gi, tag => {
+  if (!tag.includes(" alt=")) tag = tag.replace("<img", '<img alt=""');
+  if (!tag.includes(" decoding=")) tag = tag.replace("<img", '<img decoding="async"');
+  if (!tag.includes(" loading=")) tag = tag.replace("<img", '<img loading="lazy"');
+  return tag;
+});
 html = html.replace("</head>", '<style>:focus-visible{outline:3px solid #b68d4c!important;outline-offset:3px!important}</style></head>');
+
 fs.writeFileSync(file, html);
 console.log("Corrections éditoriales, SEO et accessibilité appliquées à index.html.");
