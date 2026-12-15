@@ -968,8 +968,6 @@ async function renderStudentContent(root){
   panel.append(section);
  }
  if(!records.length)panel.append(note('Aucune matière n’a encore été programmée pour votre filière.'));
- const diplomaResult=await db.rpc('get_student_diploma_status');
- if(diplomaResult.error)throw diplomaResult.error;
  const cursusActions=node('div',{class:'lms-actions'});
  if(records.length)cursusActions.append(button('Télécharger mon relevé provisoire PDF',async()=>{try{await downloadTranscript(records,student,semesterCount);}catch(e){message(panel,e.message,true);}},'secondary'));
  panel.append(note('Le diplôme de chaque formation est délivré dans « Attestations et diplômes » après validation de toutes les séances et réussite de l’examen final.'));
@@ -1019,8 +1017,9 @@ async function showProgram(card,p){
    const refreshExamWindow=()=>{const now=Date.now(),opens=ex.data.scheduled_at?new Date(ex.data.scheduled_at).getTime():0,closes=ex.data.ends_at?new Date(ex.data.ends_at).getTime():Infinity;actions.replaceChildren();if(now<opens){status.textContent='Examen verrouillé — ouverture le '+new Date(opens).toLocaleString('fr-FR');status.classList.add('bad');}else if(now>=closes){status.textContent='Examen terminé — les réponses ne sont plus acceptées.';status.classList.add('bad');}else{status.textContent='Examen ouvert'+(Number.isFinite(closes)?' jusqu’au '+new Date(closes).toLocaleString('fr-FR'):'')+'.';status.classList.remove('bad');actions.append(button(ex.data.paper_path?'Voir mon épreuve':'Commencer l’examen',()=>openFinal(c,ex.data)));}};
    refreshExamWindow();const examClock=setInterval(()=>{if(!c.isConnected){clearInterval(examClock);return;}refreshExamWindow();},1000);d.append(c);
   }
- }else d.append(note('Le diplôme sera proposé dans le cursus scolaire uniquement après validation de toutes les matières de votre filière, tous semestres confondus.'));
+ }
 }
+
 async function refreshStudentAfterAttempt(text,bad=false){
  const root=$('ifpaspLmsStudent');if(!root)return;
  root.replaceChildren();await renderStudent(root);root.prepend(note(text,bad));
