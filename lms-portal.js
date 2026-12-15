@@ -861,7 +861,7 @@ async function renderStudent(root){
   if(y>250){pdf.addPage();y=22;}
   y+=8;pdf.setDrawColor(70,85,100);pdf.line(left+8,y,left+70,y);pdf.line(right-70,y,right-8,y);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text('Signature de l’étudiant',left+39,y+5,{align:'center'});pdf.text('Visa, signature et cachet de l’établissement',right-39,y+5,{align:'center'});
   pdf.setFontSize(7);pdf.setTextColor(100,110,120);pdf.text('IFPASP-W’s · Document généré depuis l’espace étudiant.',105,289,{align:'center'});
-  pdf.save('Fiche-inscription-IFPASP-W-'+String(identity).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf');
+  pdf.save('Fiche-inscription-IFPASP-W-'+String(identity).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf');
  };
  enrollmentPage.append(node('p',{class:'lms-intro',text:'Votre fiche reprend les renseignements fournis lors de votre inscription. Vérifiez les informations avant impression.'}));
  enrollmentPage.append(node('div',{class:'lms-actions'},button('Voir mon inscription',()=>jumpTo(preview),'secondary'),button('Télécharger ma fiche d’inscription (PDF)',()=>downloadEnrollmentPdf().catch(e=>message(enrollmentPage,e.message||'Téléchargement impossible.',true)),'primary')));
