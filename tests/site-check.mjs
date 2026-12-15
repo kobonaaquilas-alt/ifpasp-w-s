@@ -28,6 +28,15 @@ try {
     await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
   }
   await page.waitForTimeout(1500);
+  assert(await page.locator('script[src^="/quality-enhancements.js"]').count() === 1, "Le module d’accessibilité et d’optimisation des médias est absent");
+  const accessibility = await page.evaluate(() => ({
+    unlabeled: [...document.querySelectorAll('input:not([type="hidden"]),select,textarea')].filter(el => !el.labels?.length && !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")).length,
+    imagesWithoutAlt: [...document.images].filter(img => !img.hasAttribute("alt")).length,
+    informativeImagesWithoutDescription: [...document.images].filter(img => !img.hasAttribute("alt") || (!img.alt.trim() && img.getAttribute("role") !== "presentation" && img.getAttribute("aria-hidden") !== "true" && !img.hasAttribute("data-decorative"))).length
+  }));
+  assert(accessibility.unlabeled === 0, "Des champs de formulaire n’ont pas de libellé accessible : " + accessibility.unlabeled);
+  assert(accessibility.imagesWithoutAlt === 0 && accessibility.informativeImagesWithoutDescription === 0, "Des images informatives n’ont pas de texte alternatif descriptif.");
+
   assert(await page.locator('script[src^="/quality-enhancements.js"]').count() === 1, "Le module d’accessibilité et d’optimisation des images est absent");
   const publicAccessibility = await page.evaluate(() => ({
     language: document.documentElement.lang,
