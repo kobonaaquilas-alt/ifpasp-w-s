@@ -6,9 +6,7 @@ node --check institutional-content.js
 node --check lms-portal.js
 mkdir -p public
 unzip -o 'IFPASP-Ws-portail-final(2).zip' -d public
-mv public/assets/affiche-formations.jpg public/assets/affiche-formations.webp
-mv public/assets/affiche-filieres.jpg public/assets/affiche-filieres.webp
-sed -i 's/affiche-formations\\.jpg/affiche-formations.webp/g; s/affiche-filieres\\.jpg/affiche-filieres.webp/g' public/index.html
+node patch-public.js
 cp auth-portal.js public/auth-portal.js
 cp lms-portal.js public/lms-portal.js
 cp institutional-content.js public/institutional-content.js
