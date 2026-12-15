@@ -175,6 +175,12 @@ try {
   assert(!(await page.locator("#ifpasp-public-site nav").evaluate(el => el.classList.contains("open"))), "Le menu mobile ne se referme pas après sélection");
   await page.locator('#ifpasp-public-site .hero a[href="#inscription"]').click();
   assert(!(await page.locator("#inscription").evaluate(el => el.hidden)), "Le formulaire d'inscription reste masqué après le clic");
+  assert(!(await page.locator("#ifpasp-account-step").evaluate(el => el.hidden)), "La première étape d'inscription n'est pas visible sur mobile");
+  await page.locator('#ifpasp-account-step input[name="account_email"]').fill("test-mobile-inscription@example.com");
+  await page.locator('#ifpasp-account-step input[name="account_password"]').fill("TestMobile!2026");
+  await page.locator('#ifpasp-account-step input[name="account_password_confirm"]').fill("TestMobile!2026");
+  await page.locator('#ifpasp-account-step button[type="submit"]').click();
+  assert(!(await page.locator("#ifpasp-application").evaluate(el => el.hidden)), "Le formulaire complet ne s'ouvre pas sur mobile après la première étape");
   await page.locator('#ifpasp-application input[name="identite"]').fill("Test mobile");
   assert(await page.locator('#ifpasp-application input[name="identite"]').inputValue() === "Test mobile", "La saisie de texte est bloquée dans le formulaire mobile");
   await page.locator("#loginTab").click();
