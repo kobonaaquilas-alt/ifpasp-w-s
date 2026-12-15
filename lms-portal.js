@@ -1010,8 +1010,8 @@ async function showProgram(card,p){
   if(s.passed)row.append(node('p',{class:'lms-small',text:'Séance validée. Vous pouvez poursuivre.'}));
   d.append(row);
  }
- if(r.data.final_exam_available){
-  const ex=await db.from('final_exams').select('*').eq('program_id',p.id).maybeSingle();if(ex.error){d.append(note(ex.error.message,true));return;}
+ {
+  const ex=await db.from('final_exams').select('*').eq('program_id',p.id).eq('is_published',true).maybeSingle();if(ex.error){d.append(note(ex.error.message,true));return;}
   if(ex.data){
    const c=node('div',{class:'lms-card'},[node('h3',{text:'Examen final : '+ex.data.title}),node('p',{class:'lms-meta',text:'Note minimale : '+ex.data.min_score+'/20'})]);jumpTo(c);
    if(ex.data.instructions)c.append(node('p',{class:'lms-content',text:ex.data.instructions}));
