@@ -113,6 +113,7 @@ try {
   assert(lmsSource.includes("Progression de la formation :") && lmsSource.includes("await renderDiplomaCenter(diplomaPage)"), "La progression du cursus ou le chargement du centre des diplômes est incomplet");
   assert(lmsSource.includes("Attestations et diplômes") && lmsSource.includes("issue_program_diploma") && lmsSource.includes("Demander le diplôme physique"), "Le parcours de délivrance et de demande du diplôme est incomplet");
   assert(lmsSource.includes("Télécharger ma fiche d’inscription (PDF)") && lmsSource.includes("Mon dossier d’inscription"), "La consultation et le téléchargement PDF de la fiche d’inscription sont absents");
+  assert(lmsSource.includes("lms-enrollment-choices") && lmsSource.includes("lms-enrollment-choice") && lmsSource.includes("const viewEnrollment=button") && lmsSource.includes("const downloadEnrollment=button") && lmsSource.includes("preview.hidden=true"), "Les deux options distinctes de la rubrique Inscription ne sont pas affichées clairement dès son ouverture");
   assert(lmsSource.includes("verify_ifpasp_diploma") && lmsSource.includes("new QRCode") && lmsSource.includes("Scanner pour vérifier"), "Le QR code et la vérification publique du diplôme sont absents");
 
 
