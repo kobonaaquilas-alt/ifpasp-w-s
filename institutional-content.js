@@ -338,4 +338,6 @@ body{
 `;
 document.head.appendChild(mobileScrollFix);
 
+// La nouvelle page est entièrement reconstruite : afficher maintenant le contenu.
+document.documentElement.classList.remove("ifpasp-booting");
 })();
