@@ -217,13 +217,22 @@ root.innerHTML=`
 <p class="form-note">Les montants indiqués sont les frais de formation en FCFA. Les frais d’inscription sont ajoutés séparément. Les frais éventuels de stage, de matériel ou d’équipement sont précisés par l’administration selon la formation.</p>
 </div></section>
 <section class="section" id="inscription"><div class="wrap"><div class="section-head"><div class="eyebrow">03 · Admission et inscription</div><h2>Fiche de renseignements du candidat</h2><p class="lead">Renseignez les informations ci-dessous avec exactitude. Choisissez un seul domaine principal, puis le module et le format souhaités. L’Institut vous contactera pour la suite du dossier.</p></div>
-<form class="form-shell" id="ifpasp-application">
+<form class="form-shell" id="ifpasp-account-step">
+<fieldset><legend>Étape 1 · Création du compte étudiant</legend><div class="fields">
+<label>Adresse e-mail *<input name="account_email" type="email" required autocomplete="email"></label>
+<label>Mot de passe *<input name="account_password" type="password" minlength="8" required autocomplete="new-password"></label>
+<label>Confirmer le mot de passe *<input name="account_password_confirm" type="password" minlength="8" required autocomplete="new-password"></label>
+</div></fieldset>
+<button class="btn" type="submit">Continuer vers le formulaire d’inscription →</button>
+<p class="form-note">Aucun compte ni dossier n’est enregistré à cette étape. La création du compte intervient uniquement après l’envoi complet du formulaire d’inscription.</p>
+</form>
+<form class="form-shell" id="ifpasp-application" hidden>
 <fieldset><legend>Pièce 2 · État civil</legend><div class="fields">
 <label>Nom(s) et prénom(s) *<input name="identite" required autocomplete="name"></label>
 <label>Sexe *<select name="sexe" required><option value="">Choisir</option><option>Masculin</option><option>Féminin</option></select></label>
 <label>Date de naissance *<input type="date" name="naissance" required></label><label>Lieu de naissance<input name="lieu_naissance"></label>
 <label>Nationalité<input name="nationalite"></label><label>Situation matrimoniale<input name="matrimoniale"></label>
-<label class="wide">Adresse de résidence<input name="adresse" required></label><label>Téléphone / WhatsApp *<input name="telephone" type="tel" required></label><label>Adresse e-mail *<input name="email" type="email" required autocomplete="email"></label><label>Mot de passe du compte étudiant *<input name="mot_de_passe" type="password" minlength="8" required autocomplete="new-password"></label><label>Confirmer le mot de passe *<input name="confirmation_mot_de_passe" type="password" minlength="8" required autocomplete="new-password"></label>
+<label class="wide">Adresse de résidence<input name="adresse" required></label><label>Téléphone / WhatsApp *<input name="telephone" type="tel" required></label>
 <label>Personne à contacter en cas d’urgence<input name="urgence"></label><label>Téléphone de la personne à contacter<input name="tel_urgence" type="tel"></label>
 </div></fieldset>
 <fieldset><legend>Niveau d’études et situation professionnelle</legend><div class="fields">
@@ -245,7 +254,7 @@ root.innerHTML=`
 <label>Durée souhaitée (à la carte)<input name="duree_carte"></label><label>Nombre d’heures souhaité<input name="heures_carte" inputmode="numeric"></label>
 </div><p class="form-note">Les horaires et modalités retenus dépendent de l’organisation de la formation choisie.</p></fieldset>
 <label style="display:flex;align-items:flex-start;gap:10px;font-weight:500;margin:20px 0"><input type="checkbox" name="exactitude" required style="width:auto;min-height:0;margin-top:3px"> Je certifie l’exactitude des renseignements fournis. Je reconnais que mon admission dépend de la vérification de mon dossier et des conditions applicables à la formation choisie.</label>
-<button class="btn" type="submit">S’inscrire et créer mon compte étudiant　→</button><p class="form-note">Vos renseignements seront enregistrés dans votre profil étudiant. Un e-mail de confirmation pourra être nécessaire avant votre première connexion.</p>
+<button class="btn" type="submit">Valider mon inscription et créer mon espace étudiant　→</button><p class="form-note">Le compte étudiant sera créé et le dossier enregistré uniquement après validation complète de ce formulaire. Une confirmation par e-mail peut être nécessaire.</p>
 </form></div></section>
 </main>
 <footer><div class="wrap foot"><div><strong>IFPASP-W’s</strong><p>Institut de Formation Professionnelle<br>en Arts et Sciences Pluridisciplinaires</p><p>Se former aujourd’hui, réussir demain.<br>Des compétences pour bâtir votre avenir !</p></div><div><strong>Renseignements et inscriptions</strong><p>📍 Kara–Tomdè, route de Kétao, ancien JVA,<br>villa collée à la mosquée Aladji-Ankou.</p><p>📱 WhatsApp : +228 90 00 54 72<br>✉ institutaliama.tg@gmail.com</p><p>Agréments : arrêtés N°2025/158 et N°2025/163/METFPA/CAB/SE-CCCS</p></div></div></footer>
@@ -272,18 +281,28 @@ menu.addEventListener("click",()=>nav.classList.toggle("open"));
 nav.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>nav.classList.remove("open")));
 const domain=root.querySelector("#ifpasp-domain"),module=root.querySelector("#ifpasp-module");
 domain.addEventListener("change",()=>{module.innerHTML='<option value="">Sélectionner un module</option>';module.disabled=!domain.value;if(domain.value!=="")D[Number(domain.value)][4].forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=m;module.appendChild(o);});});
-root.querySelector("#ifpasp-application").addEventListener("submit",e=>{
-e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;
-const fd=new FormData(form);
-if(String(fd.get("mot_de_passe")||"").length<8){alert("Le mot de passe doit contenir au moins 8 caractères.");return;}
-if(fd.get("mot_de_passe")!==fd.get("confirmation_mot_de_passe")){alert("Les deux mots de passe ne correspondent pas.");return;}
-const application={};
-for(const [key,value] of fd.entries()){if(!["mot_de_passe","confirmation_mot_de_passe","exactitude"].includes(key))application[key]=String(value).trim();}
-application.domaine=D[Number(application.domaine)]?.[0]||application.domaine;
-const submit=form.querySelector('[type="submit"]');if(submit)submit.disabled=true;const status=form.querySelector("#ifpasp-registration-status");if(status)status.textContent="Création de votre compte et enregistrement du dossier…";window.dispatchEvent(new CustomEvent("ifpasp:student-registration",{detail:{email:String(fd.get("email")||"").trim(),password:String(fd.get("mot_de_passe")||""),application}}));
+let pendingCredentials=null;
+const accountStep=root.querySelector("#ifpasp-account-step"),applicationForm=root.querySelector("#ifpasp-application");
+accountStep.addEventListener("submit",e=>{
+ e.preventDefault();if(!accountStep.reportValidity())return;
+ const fd=new FormData(accountStep),email=String(fd.get("account_email")||"").trim(),password=String(fd.get("account_password")||"");
+ if(password.length<8){alert("Le mot de passe doit contenir au moins 8 caractères.");return;}
+ if(password!==String(fd.get("account_password_confirm")||"")){alert("Les deux mots de passe ne correspondent pas.");return;}
+ pendingCredentials={email,password};
+ accountStep.hidden=true;applicationForm.hidden=false;
+ applicationForm.scrollIntoView({behavior:"auto",block:"start"});
+});
+applicationForm.addEventListener("submit",e=>{
+ e.preventDefault();const form=e.currentTarget;if(!pendingCredentials){alert("Commencez par créer vos identifiants à l’étape 1.");return;}if(!form.reportValidity())return;
+ const fd=new FormData(form),application={};
+ for(const [key,value] of fd.entries()){if(key!=="exactitude")application[key]=String(value).trim();}
+ application.domaine=D[Number(application.domaine)]?.[0]||application.domaine;
+ const submit=form.querySelector('[type="submit"]');if(submit)submit.disabled=true;
+ const status=form.querySelector("#ifpasp-registration-status");if(status)status.textContent="Validation de votre dossier et création du compte…";
+ window.dispatchEvent(new CustomEvent("ifpasp:student-registration",{detail:{email:pendingCredentials.email,password:pendingCredentials.password,application}}));
 });
 root.querySelector("#ifpasp-application").insertAdjacentHTML("beforeend",'<p id="ifpasp-registration-status" class="form-note" role="status" aria-live="polite"></p>');
-window.addEventListener("ifpasp:registration-status",e=>{const status=root.querySelector("#ifpasp-registration-status"),button=root.querySelector('#ifpasp-application [type="submit"]');if(status)status.textContent=e.detail?.message||"";if(button)button.disabled=!!e.detail?.pending;});
+window.addEventListener("ifpasp:registration-status",e=>{const status=root.querySelector("#ifpasp-registration-status"),button=root.querySelector('#ifpasp-application [type="submit"]');if(status)status.textContent=e.detail?.message||"";if(button)button.disabled=!!e.detail?.pending;if(e.detail?.completed){pendingCredentials=null;applicationForm.reset();applicationForm.hidden=true;accountStep.reset();accountStep.hidden=false;}});
 const authLink=document.createElement("a");authLink.href="#espace";authLink.className="btn";authLink.textContent="Connexion étudiant / administration";root.querySelector(".nav").appendChild(authLink);
 /* Correctif ciblé Android/WebView : restaurer les gestes tactiles natifs.
    Le document reste défilable même si le navigateur mobile applique ses propres styles. */
