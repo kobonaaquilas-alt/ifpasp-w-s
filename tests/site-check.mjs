@@ -16,7 +16,7 @@ try {
   const trackedHome = await page.request.get(baseURL + "?utm_source=chatgpt.com");
   assert(trackedHome.ok(), "La page d’accueil renvoie une erreur avec le paramètre de suivi du lien partagé : " + trackedHome.status());
   const trackedHtml = await trackedHome.text();
-  assert(trackedHtml.includes('id="ifpasp-public-site"'), "Le lien partagé ne renvoie pas la page d’accueil IFPASP-W.");
+  assert(trackedHtml.includes('id="ifpasp-public-site"'), "Le lien partagé ne renvoie pas la page d’accueil IFPASP-W. HTTP " + trackedHome.status() + " — " + trackedHtml.slice(0,500));
   const expectedVersion = (process.env.GITHUB_SHA || "").slice(0, 7);
   if (expectedVersion) {
     const deadline = Date.now() + 180000;
