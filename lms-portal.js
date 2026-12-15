@@ -1011,7 +1011,10 @@ async function renderStudent(root){
  const backToEnrollment=button('← Retour aux options',()=>{preview.hidden=true;enrollmentChoices.hidden=false;jumpTo(enrollmentPage);},'secondary');
  const viewEnrollment=button('Voir mon inscription',()=>{enrollmentChoices.hidden=true;preview.hidden=false;jumpTo(preview);},'primary');
  const downloadEnrollment=button('Télécharger ma fiche d’inscription',()=>downloadEnrollmentPdf().catch(e=>message(enrollmentPage,e.message||'Téléchargement impossible.',true)),'primary');
- enrollmentChoices.append(viewEnrollment,downloadEnrollment);
+ const paymentPanel=node('div',{class:'lms-card'});paymentPanel.hidden=true;
+ const receiptButton=button('Télécharger ma fiche de paiement',()=>{},'secondary');receiptButton.disabled=true;
+ const openPaymentButton=button('Faire mon paiement',()=>{enrollmentChoices.hidden=true;preview.hidden=true;paymentPanel.hidden=false;jumpTo(paymentPanel);},'primary');
+ enrollmentChoices.append(viewEnrollment,downloadEnrollment,openPaymentButton,receiptButton);
  const enrollmentStyle=node('style');enrollmentStyle.textContent=`
  #ifpaspLmsStudent .lms-enrollment-choices{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin:0 0 16px}
  #ifpaspLmsStudent .lms-enrollment-choices button{width:100%;min-height:48px;text-align:left;justify-content:flex-start}
@@ -1051,12 +1054,74 @@ async function renderStudent(root){
  @media(max-width:520px){#ifpaspLmsStudent .lms-enrollment-data{font-size:12px}#ifpaspLmsStudent .lms-enrollment-data th,#ifpaspLmsStudent .lms-enrollment-data td{padding:7px}}
  `;
  preview.append(readOnlyStyle);
-
+ enrollmentPage.append(paymentPanel);
+ await renderStudentPayment(paymentPanel,user,p,receiptButton);
 
  pages.set('profile',profilePage);pages.set('school',schoolPage);pages.set('subjects',subjectsPage);pages.set('lessons',lessonsPage);pages.set('exams',examsPage);pages.set('claims',claimsPage);
  pages.set('enrollment-sheet',enrollmentPage);
  pages.set('diplomas',diplomaPage);
  await renderDiplomaCenter(diplomaPage);
+}
+
+
+async function renderStudentPayment(host,user,profile,receiptButton){
+ host.replaceChildren();
+ const back=button('← Retour aux options',()=>{host.hidden=true;const choices=document.querySelector('#ifpaspLmsStudent .lms-enrollment-choices');if(choices)choices.hidden=false;jumpTo(choices);},'secondary');
+ host.append(back,node('h4',{text:'Paiement des frais de formation'}));
+ const sr=await db.from('training_subjects').select('id,name,semester_number').eq('filiere',profile.filiere||'').eq('is_active',true).order('semester_number').order('name');if(sr.error)throw sr.error;
+ const subjects=sr.data||[],fr=subjects.length?await db.from('ifpasp_subject_fees').select('subject_id,amount_xof').in('subject_id',subjects.map(x=>x.id)):{data:[],error:null};if(fr.error)throw fr.error;
+ const fees=new Map((fr.data||[]).map(x=>[x.subject_id,Number(x.amount_xof)])),missing=subjects.filter(x=>!fees.has(x.id)),total=subjects.reduce((n,x)=>n+(fees.get(x.id)||0),0);
+ const summary=node('section',{class:'lms-card'});summary.append(node('p',{class:'lms-meta',text:'Filière : '+(profile.filiere||'Non renseignée')}),node('h4',{text:subjects.length+' matière(s) programmée(s)'}));
+ subjects.forEach(x=>summary.append(node('div',{style:'display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #e7edf3;padding:8px 0'},[node('span',{text:'Semestre '+x.semester_number+' · '+x.name}),node('strong',{text:fees.has(x.id)?fees.get(x.id).toLocaleString('fr-FR')+' FCFA':'Tarif non défini'})])));
+ summary.append(node('div',{style:'display:flex;justify-content:space-between;gap:12px;padding:14px 0;font-size:18px'},[node('strong',{text:'TOTAL À PAYER'}),node('strong',{text:total.toLocaleString('fr-FR')+' FCFA'})]));
+ if(missing.length)summary.append(note('Le tarif de '+missing.length+' matière(s) n’est pas encore défini par l’administration.',true));
+ if(!subjects.length)summary.append(note('Aucune matière active n’est programmée pour votre filière.',true));host.append(summary);
+ const latest=await db.from('ifpasp_payment_submissions').select('*').eq('student_id',user.id).order('submitted_at',{ascending:false}).limit(1);if(latest.error)throw latest.error;let payment=latest.data?.[0]||null;
+ const statusBox=node('section',{class:'lms-card'});host.append(statusBox);
+ const refreshStatus=async()=>{
+  statusBox.replaceChildren(node('h4',{text:'État de votre paiement'}));
+  if(!payment){statusBox.append(note('Aucun paiement soumis.'));return;}
+  statusBox.append(node('span',{class:'lms-status'+(payment.status==='approved'?' good':''),text:({pending:'En attente de validation',approved:'Paiement validé',rejected:'Paiement rejeté'})[payment.status]||payment.status}),node('p',{class:'lms-meta',text:Number(payment.amount_total_xof).toLocaleString('fr-FR')+' FCFA · '+payment.subject_count+' matière(s) · '+new Date(payment.submitted_at).toLocaleString('fr-FR')}));
+  if(payment.status==='rejected'&&payment.rejection_reason)statusBox.append(note('Motif du rejet : '+payment.rejection_reason,true));
+  if(payment.status==='pending'){const proof=await db.storage.from('ifpasp-student-work').createSignedUrl(payment.proof_path,3600);if(!proof.error){if(/\.pdf$/i.test(payment.proof_path))statusBox.append(node('a',{href:proof.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Consulter le justificatif envoyé'}));else statusBox.append(node('img',{src:proof.data.signedUrl,alt:'Votre justificatif de paiement',style:'display:block;max-width:100%;max-height:260px;object-fit:contain;border-radius:8px'}));}statusBox.append(note('Votre espace pédagogique sera débloqué dès que l’administration aura validé le paiement.'));}
+  if(payment.status==='approved'){statusBox.append(note('Votre paiement est validé. Toutes les fonctionnalités de votre compte étudiant sont maintenant accessibles.'));receiptButton.disabled=false;receiptButton.onclick=()=>downloadPaymentReceipt(payment,profile,user).catch(e=>message(statusBox,e.message||'Génération du reçu impossible.',true));}else receiptButton.disabled=true;
+ };
+ await refreshStatus();
+ const options=node('section',{class:'lms-card'});options.append(node('h4',{text:'Choisissez votre moyen de paiement'}));
+ const tmoney=button('TMoney / Flooz — Bientôt disponible',()=>{},'secondary');tmoney.disabled=true;
+ const bank=button('Carte bancaire — Bientôt disponible',()=>{},'secondary');bank.disabled=true;
+ const directPanel=node('div',{class:'lms-panel'});directPanel.hidden=true;
+ const direct=button('Paiement direct par numéro',()=>{directPanel.hidden=false;jumpTo(directPanel);},'primary');
+ options.append(node('div',{class:'lms-grid'},[tmoney,bank,direct]));host.append(options);
+ directPanel.append(node('h4',{text:'Paiement direct'}),node('p',{class:'lms-intro',text:'Envoyez exactement le montant affiché au numéro officiel ci-dessous, puis téléversez la capture d’écran ou le reçu de transaction.'}));
+ directPanel.append(node('div',{class:'lms-card',style:'text-align:center'},[node('span',{class:'lms-meta',text:'NUMÉRO DE PAIEMENT IFPASP-W'}),node('h2',{text:'+228 90 00 54 72'}),node('strong',{text:total.toLocaleString('fr-FR')+' FCFA'})]));
+ directPanel.append(button('Copier le numéro',async()=>{try{await navigator.clipboard.writeText('+22890005472');message(directPanel,'Numéro copié.');}catch{message(directPanel,'Numéro : +228 90 00 54 72');}},'secondary'));
+ const file=node('input',{type:'file',accept:'image/jpeg,image/png,image/webp,application/pdf'});
+ const send=button('Envoyer le justificatif',async()=>{
+  const selected=file.files?.[0];if(!selected)return message(directPanel,'Ajoutez la capture d’écran ou le reçu du paiement.',true);
+  if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(selected.type))return message(directPanel,'Formats acceptés : JPG, PNG, WEBP ou PDF.',true);
+  if(selected.size>8*1024*1024)return message(directPanel,'Le fichier ne doit pas dépasser 8 Mo.',true);
+  if(!subjects.length||missing.length||total<=0)return message(directPanel,'Le montant de votre formation n’est pas encore entièrement configuré.',true);
+  if(payment?.status==='pending')return message(directPanel,'Un justificatif est déjà en attente de validation.',true);
+  send.disabled=true;
+  try{const ext=selected.type==='application/pdf'?'pdf':selected.type==='image/png'?'png':selected.type==='image/webp'?'webp':'jpg',path='payment-proofs/'+user.id+'/'+crypto.randomUUID()+'.'+ext;
+   const upload=await db.storage.from('ifpasp-student-work').upload(path,selected,{contentType:selected.type,upsert:false});if(upload.error)throw upload.error;
+   const submitted=await db.rpc('submit_ifpasp_payment',{p_proof_path:path});if(submitted.error)throw submitted.error;
+   const fresh=await db.from('ifpasp_payment_submissions').select('*').eq('id',submitted.data.id).single();if(fresh.error)throw fresh.error;
+   payment=fresh.data;file.value='';directPanel.hidden=true;options.hidden=true;await refreshStatus();message(statusBox,'Justificatif transmis. Votre paiement attend la validation de l’administration.');
+  }catch(e){message(directPanel,e.message||'Envoi impossible.',true);}finally{send.disabled=false;}
+ });
+ directPanel.append(field('Capture d’écran ou reçu de transaction',file,true),send);host.append(directPanel);
+ if(payment?.status==='pending')options.hidden=true;
+}
+async function downloadPaymentReceipt(payment,profile,user){
+ const JsPDF=await loadPdfLibrary(),pdf=new JsPDF({orientation:'portrait',unit:'mm',format:'a4'}),left=16,right=194,name=[profile.first_names,profile.last_name].filter(Boolean).join(' ')||user.email||'Étudiant';let y=20;
+ pdf.setTextColor(18,55,88);pdf.setFont('times','bold');pdf.setFontSize(18);pdf.text('IFPASP-W',left,y);pdf.setFont('helvetica','bold');pdf.setFontSize(9);pdf.text('INSTITUT DE FORMATION PROFESSIONNELLE EN ARTS ET SCIENCES PLURIDISCIPLINAIRES',left,y+7);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text('Kara–Tomdè, Togo · +228 90 00 54 72 · institutaliama.tg@gmail.com',left,y+13);pdf.setDrawColor(181,143,67);pdf.setLineWidth(1);pdf.line(left,y+18,right,y+18);y+=30;
+ pdf.setFont('helvetica','bold');pdf.setFontSize(14);pdf.text('FICHE OFFICIELLE DE PAIEMENT',left,y);y+=10;pdf.setFontSize(9);
+ [['N° de reçu',payment.receipt_number||'—'],['Étudiant',name],['Adresse e-mail',user.email||profile.email||'—'],['Filière',profile.filiere||payment.filiere],['Date de validation',payment.reviewed_at?new Date(payment.reviewed_at).toLocaleDateString('fr-FR'):'—'],['Mode de paiement','Paiement direct au +228 90 00 54 72'],['Statut','PAYÉ ET VALIDÉ']].forEach(([k,v])=>{pdf.setFont('helvetica','bold');pdf.text(k+':',left,y);pdf.setFont('helvetica','normal');pdf.text(String(v),left+43,y);y+=7;});
+ y+=5;pdf.setFont('helvetica','bold');pdf.text('DÉTAIL DES FRAIS PAR MATIÈRE',left,y);y+=7;pdf.setFillColor(237,242,247);pdf.rect(left,y,right-left,8,'F');pdf.setFontSize(8);pdf.text('SEMESTRE',left+2,y+5);pdf.text('MATIÈRE',left+30,y+5);pdf.text('MONTANT (FCFA)',right-2,y+5,{align:'right'});y+=8;
+ for(const item of (Array.isArray(payment.subject_snapshot)?payment.subject_snapshot:[])){if(y>270){pdf.addPage();y=20;}pdf.setDrawColor(210,218,226);pdf.line(left,y,right,y);pdf.setFont('helvetica','normal');pdf.text(String(item.semester),left+2,y+6);pdf.text(String(item.name).slice(0,65),left+30,y+6);pdf.text(Number(item.amount_xof).toLocaleString('fr-FR'),right-2,y+6,{align:'right'});y+=9;}
+ y+=4;pdf.setDrawColor(181,143,67);pdf.line(left,y,right,y);y+=9;pdf.setFont('helvetica','bold');pdf.setFontSize(12);pdf.text('TOTAL PAYÉ',left,y);pdf.text(Number(payment.amount_total_xof).toLocaleString('fr-FR')+' FCFA',right,y,{align:'right'});y+=16;pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text('Ce document confirme la réception et la validation du paiement par l’administration de l’IFPASP-W.',left,y,{maxWidth:right-left});y+=24;pdf.line(left+8,y,left+70,y);pdf.line(right-70,y,right-8,y);pdf.text('Signature de l’étudiant',left+39,y+5,{align:'center'});pdf.text('Visa et cachet de l’administration',right-39,y+5,{align:'center'});pdf.setFontSize(7);pdf.setTextColor(110,120,130);pdf.text('Document généré depuis la plateforme officielle IFPASP-W.',105,289,{align:'center'});pdf.save('Fiche-paiement-'+(payment.receipt_number||payment.id.slice(0,8))+'.pdf');
 }
 
 async function renderDiplomaCenter(host){
