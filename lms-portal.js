@@ -1123,7 +1123,7 @@ async function showProgram(card,p,revision=false){
  if(r.error){d.append(note(r.error.message,true));return;}
  const allSessions=r.data.sessions||[],ss=allSessions.filter(s=>s.is_published),passed=ss.filter(s=>s.passed).length,total=ss.length;
  const percentage=total?Math.round(passed/total*100):0;
- d.append(node('p',{class:'lms-meta',text:revision?'Mode révision · '+total+' leçon(s) disponibles':'Progression : '+passed+' / '+total+' séance(s) validée(s) — '+percentage+' %'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+percentage+'%'})));
+ d.append(node('p',{class:'lms-meta',text:revision?'Mode révision · '+total+' leçon(s) disponibles':'Progression de la formation : '+passed+' / '+total+' séance(s) validée(s) — '+percentage+' %'}),node('div',{class:'lms-progress'},node('span',{style:'width:'+percentage+'%'})));
  for(const s of ss){
   const row=node('div',{class:'lms-card'+(!s.is_unlocked?' lms-lock':'')});
   const state=s.passed?'Validée · '+(s.best_score??'')+'/20':s.attempt_count>0?(s.last_status==='pending_review'?'Correction en attente':s.last_status==='started'?'Épreuve en cours':'Non validée'):s.is_unlocked?'À suivre':'Verrouillée';
@@ -1141,6 +1141,10 @@ async function showProgram(card,p,revision=false){
  if(!revision&&r.data.final_exam_available){
   const ex=await db.from('final_exams').select('*').eq('program_id',p.id).eq('is_published',true).maybeSingle();if(ex.error){d.append(note(ex.error.message,true));return;}
   if(ex.data){
+   const me=await db.auth.getUser(),uid=me.data?.user?.id;
+   const [attemptA,attemptB]=await Promise.all([db.from('final_exam_attempts').select('id').eq('final_exam_id',ex.data.id).eq('student_id',uid),db.from('paper_exam_attempts').select('id,status').eq('final_exam_id',ex.data.id).eq('student_id',uid)]);
+   if(attemptA.error)throw attemptA.error;if(attemptB.error)throw attemptB.error;
+   if((attemptA.data||[]).length||(attemptB.data||[]).some(x=>x.status!=='started'))return;
    const c=node('div',{class:'lms-card'},[node('h3',{text:'Examen final : '+ex.data.title}),node('p',{class:'lms-meta',text:'Note minimale : '+ex.data.min_score+'/20'})]);jumpTo(c);
    if(ex.data.instructions)c.append(node('p',{class:'lms-content',text:ex.data.instructions}));
    const status=node('p',{class:'lms-note'}),actions=node('div',{class:'lms-actions'});c.append(status,actions);
