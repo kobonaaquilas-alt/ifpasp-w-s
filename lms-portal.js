@@ -184,8 +184,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
    chooser.hidden=true;heading.hidden=true;workspace.hidden=false;workspace.replaceChildren();
    workspace.append(button('← Retour aux filières',()=>{workspace.hidden=true;chooser.hidden=false;heading.hidden=false;jumpTo(heading);},'secondary'),node('h3',{text:track}),node('p',{class:'lms-intro',text:'Gérez les différentes catégories de frais associées à cette filière.'}));
    const tabs=node('div',{class:'lms-fee-tabs','aria-label':'Catégories de tarifs'}),content=node('div');workspace.append(tabs,content);
-   const show=id=>{content.replaceChildren();tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.category===id)));if(id==='subjects')renderSubjects();else if(id==='enrollment')renderEnrollment();else renderOther();};
-   [['subjects','Matières'],['enrollment','Frais d’inscription'],['other','Autres frais · À venir']].forEach(([id,label])=>tabs.append(node('button',{type:'button',text:label,dataset:{category:id},'aria-pressed':id==='subjects'?'true':'false',onclick:()=>show(id)})));
+   const show=id=>{content.replaceChildren();tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-category')===id)));if(id==='subjects')renderSubjects();else if(id==='enrollment')renderEnrollment();else renderOther();};
+   [['subjects','Matières'],['enrollment','Frais d’inscription'],['other','Autres frais · À venir']].forEach(([id,label])=>tabs.append(node('button',{type:'button',text:label,'data-category':id,'aria-pressed':id==='subjects'?'true':'false',onclick:()=>show(id)})));
    function renderSubjects(){
     const items=subjects.filter(x=>x.filiere===track);content.append(node('h4',{text:'Tarification des matières'}),node('p',{class:'lms-intro',text:items.length+' matière(s) programmée(s) dans cette filière.'}));
     if(!items.length){content.append(note('Aucune matière n’est encore programmée pour cette filière.'));return;}
