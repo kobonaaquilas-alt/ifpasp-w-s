@@ -39,7 +39,7 @@
       const label=document.createElement("label");
       label.className="ifpasp-sr-only"; label.htmlFor=el.id;
       const fieldName=el.getAttribute("name") || el.id;
-      const readable=fieldName.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\\s+/g," ").trim();
+      const readable=fieldName.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\s+/g," ").trim();
       const type=el.getAttribute("type");
       label.textContent=el.getAttribute("aria-label") || el.getAttribute("placeholder") || readable || (type==="checkbox"?"Case à cocher":"Champ de saisie");
       (el.closest("form")||el.parentElement).insertBefore(label,el);
@@ -54,7 +54,7 @@
         const caption=img.closest("figure")?.querySelector("figcaption")?.textContent?.trim();
         const card=img.closest(".domain,.domain-card,article,.hero,header");
         const heading=card?.querySelector("h1,h2,h3,h4")?.textContent?.trim();
-        const path=src.split("?")[0].split("/").pop()?.replace(/[-_]+/g," ").replace(/\\.(jpe?g|png|webp|avif|svg)$/i,"").trim();
+        const path=src.split("?")[0].split("/").pop()?.replace(/[-_]+/g," ").replace(/\.(jpe?g|png|webp|avif|svg)$/i,"").trim();
         img.alt=decorative?"":caption || (img.classList.contains("institution-logo")?"Logo officiel de l’IFPASP-W":heading?"Illustration : "+heading:src.includes("affiche")?"Affiche des formations de l’IFPASP-W":path?"Illustration : "+path:"Illustration de l’établissement et de ses formations");
       }
       img.decoding="async";
