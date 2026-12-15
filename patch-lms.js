@@ -4,7 +4,7 @@ let source = fs.readFileSync(file, 'utf8');
 const start = source.indexOf(' async function subjectManager(host){');
 const end = source.indexOf(' async function programManager(host,viewMode=', start);
 if (start < 0 || end < 0) throw new Error('Bloc subjectManager introuvable : aucun fichier modifié.');
-const replacement = String.raw` async function subjectManager(host){
+const replacement = ` async function subjectManager(host){
   host.replaceChildren();
   const catalog=['Secrétariat et comptabilité','Informatique, IA, communication et technologies numériques','Gestion et finances des collectivités locales','Sciences politiques, gouvernance et affaires publiques','Langues professionnelles des affaires et de la communication','Journalisme','Gestion et pratiques juridiques','Musique et musicologie','Métiers de consultant et d’expertise','Immobilier, BTP et aménagement','Arts, mode, beauté et spectacle','Secrétariat et administration','Comptabilité, gestion et administration territoriale','Informatique et technologies numériques','Banque, finance et fiscalité'];
   const tracks=[...new Set([...catalog,...students.map(s=>s.filiere).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'fr'));
