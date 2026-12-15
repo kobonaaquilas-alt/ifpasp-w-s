@@ -119,8 +119,9 @@ try {
   });
   await page.waitForSelector("#ifpaspLmsAdmin .lms-admin-tile", { timeout: 10000 });
   assert(await page.locator("#ifpaspLmsAdmin .lms-admin-tile").count() >= 8, "Les options du compte administrateur ne sont pas restaurées après l’injection du tableau de bord.");
+  await page.evaluate(() => document.querySelector("#dashboard").classList.add("hidden"));
+  await page.waitForTimeout(100);
   await page.evaluate(() => {
-    document.querySelector("#dashboard").classList.add("hidden");
     document.querySelector("#adminView").classList.add("hidden");
     document.querySelector("#studentView").classList.remove("hidden");
     document.querySelector("#dashboard").classList.remove("hidden");
