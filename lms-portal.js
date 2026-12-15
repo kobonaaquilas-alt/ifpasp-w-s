@@ -863,34 +863,15 @@ async function renderStudent(root){
   pdf.setFontSize(7);pdf.setTextColor(100,110,120);pdf.text('IFPASP-W’s · Document généré depuis l’espace étudiant.',105,289,{align:'center'});
   pdf.save('Fiche-inscription-IFPASP-W-'+String(identity).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf');
  };
- enrollmentPage.append(node('p',{class:'lms-intro',text:'Choisissez l’action souhaitée pour votre dossier d’inscription.'}));
  const enrollmentChoices=node('div',{class:'lms-enrollment-choices'});
  const preview=node('div',{class:'lms-card'});preview.hidden=true;
  const backToEnrollment=button('← Retour aux options',()=>{preview.hidden=true;enrollmentChoices.hidden=false;jumpTo(enrollmentPage);},'secondary');
  const viewEnrollment=button('Voir mon inscription',()=>{enrollmentChoices.hidden=true;preview.hidden=false;jumpTo(preview);},'primary');
- const downloadEnrollment=button('Télécharger ma fiche d’inscription (PDF)',()=>downloadEnrollmentPdf().catch(e=>message(enrollmentPage,e.message||'Téléchargement impossible.',true)),'primary');
- enrollmentChoices.append(
-  node('article',{class:'lms-card lms-enrollment-choice'},[
-   node('div',{class:'lms-enrollment-choice-icon',text:'▤'}),
-   node('h4',{text:'Voir mon inscription'}),
-   node('p',{class:'lms-meta',text:'Consulter toutes les informations personnelles, scolaires et le choix de formation enregistrés.'}),
-   viewEnrollment
-  ]),
-  node('article',{class:'lms-card lms-enrollment-choice'},[
-   node('div',{class:'lms-enrollment-choice-icon',text:'⇩'}),
-   node('h4',{text:'Télécharger ma fiche d’inscription'}),
-   node('p',{class:'lms-meta',text:'Obtenir immédiatement votre fiche officielle au format PDF, prête à être enregistrée ou imprimée.'}),
-   downloadEnrollment
-  ])
- );
+ const downloadEnrollment=button('Télécharger ma fiche d’inscription',()=>downloadEnrollmentPdf().catch(e=>message(enrollmentPage,e.message||'Téléchargement impossible.',true)),'primary');
+ enrollmentChoices.append(viewEnrollment,downloadEnrollment);
  const enrollmentStyle=node('style');enrollmentStyle.textContent=`
- #ifpaspLmsStudent .lms-enrollment-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
- #ifpaspLmsStudent .lms-enrollment-choice{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:22px;border:1px solid #dce5ee;background:#fff}
- #ifpaspLmsStudent .lms-enrollment-choice h4{margin:0;color:#173b5c;font:600 19px Georgia,serif}
- #ifpaspLmsStudent .lms-enrollment-choice p{margin:0 0 6px}
- #ifpaspLmsStudent .lms-enrollment-choice-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:#edf3f8;color:#173f70;font-size:24px}
- #ifpaspLmsStudent .lms-enrollment-choice button{margin-top:auto;min-height:44px}
- @media(max-width:620px){#ifpaspLmsStudent .lms-enrollment-choices{grid-template-columns:1fr}}
+ #ifpaspLmsStudent .lms-enrollment-choices{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin:0 0 16px}
+ #ifpaspLmsStudent .lms-enrollment-choices button{width:100%;min-height:48px;text-align:left;justify-content:flex-start}
  `;
  enrollmentPage.append(enrollmentStyle,enrollmentChoices,preview);
  preview.append(node('div',{class:'lms-actions'},backToEnrollment));
