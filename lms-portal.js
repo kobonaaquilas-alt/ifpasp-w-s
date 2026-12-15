@@ -163,23 +163,49 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  ]);dashboard.append(b);});
 
  async function subjectFeeManager(host){
-  host.replaceChildren();const [sr,fr,er,pr]=await Promise.all([db.from('training_subjects').select('id,name,filiere,semester_number').eq('is_active',true).order('filiere').order('semester_number').order('name'),db.from('ifpasp_subject_fees').select('subject_id,amount_xof'),db.from('ifpasp_enrollment_fees').select('filiere,amount_xof'),db.from('profiles').select('filiere').eq('role','student')]);if(sr.error||fr.error||er.error||pr.error)throw(sr.error||fr.error||er.error||pr.error);
-  const fees=new Map((fr.data||[]).map(x=>[x.subject_id,Number(x.amount_xof)])),enrollmentFees=new Map((er.data||[]).map(x=>[x.filiere,Number(x.amount_xof)])),groups=new Map();for(const x of pr.data||[]){if(x.filiere&&!groups.has(x.filiere))groups.set(x.filiere,[]);}for(const x of sr.data||[]){const k=x.filiere||'Filière non renseignée';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);}
-  if(!groups.size){host.append(note('Aucune filière étudiante ni matière active n’est disponible.'));return;}
-  host.append(node('p',{class:'lms-intro',text:'Configurez les frais d’inscription par filière, puis le coût de chaque matière. Le total est calculé automatiquement pour chaque étudiant.'}));
-  const enrollmentConfig=node('section',{class:'lms-panel'});enrollmentConfig.append(node('h4',{text:'Frais d’inscription par filière'}));
-  for(const track of groups.keys()){
-   const row=node('div',{class:'lms-grid lms-card',style:'grid-template-columns:minmax(0,1fr) minmax(130px,200px) auto;align-items:end'}),amount=input('number','Frais d’inscription (FCFA)',enrollmentFees.has(track)?String(enrollmentFees.get(track)):'');amount.min='0';amount.step='1';amount.required=true;
-   const save=button('Enregistrer',async()=>{const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<0)return message(row,'Montant invalide.',true);save.disabled=true;try{const me=await db.auth.getUser(),q=await db.from('ifpasp_enrollment_fees').upsert({filiere:track,amount_xof:n,updated_at:new Date().toISOString(),updated_by:me.data?.user?.id},{onConflict:'filiere'});if(q.error)throw q.error;enrollmentFees.set(track,n);message(row,'Frais d’inscription enregistrés.');}catch(e){message(row,e.message,true);}finally{save.disabled=false;}});
-   row.append(node('strong',{text:track}),field('Frais (FCFA)',amount),save);enrollmentConfig.append(row);
-  }
-  host.append(enrollmentConfig);
-  for(const [track,items] of groups){const group=node('details',{class:'lms-panel'});group.append(node('summary',{text:track+' · '+items.length+' matière(s)'}));
-   for(const sub of items){const row=node('div',{class:'lms-grid lms-card',style:'grid-template-columns:minmax(0,1fr) minmax(130px,200px) auto;align-items:end'}),amount=input('number','Montant FCFA',fees.has(sub.id)?String(fees.get(sub.id)):'');amount.min='0';amount.step='1';amount.required=true;
-    const save=button('Enregistrer',async()=>{const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<0)return message(row,'Montant invalide.',true);save.disabled=true;try{const me=await db.auth.getUser(),q=await db.from('ifpasp_subject_fees').upsert({subject_id:sub.id,amount_xof:n,updated_at:new Date().toISOString(),updated_by:me.data?.user?.id},{onConflict:'subject_id'});if(q.error)throw q.error;fees.set(sub.id,n);message(row,'Tarif enregistré.');}catch(e){message(row,e.message,true);}finally{save.disabled=false;}});
-    row.append(node('div',{},[node('strong',{text:sub.name}),node('p',{class:'lms-meta',text:'Semestre '+sub.semester_number})]),field('Frais (FCFA)',amount),save);group.append(row);
-   }host.append(group);
-  }host.append(note('Les modifications s’appliquent aux prochaines demandes. Un paiement déjà soumis conserve son montant initial.'));
+  host.replaceChildren();
+  const [sr,fr,er,pr,cr]=await Promise.all([
+   db.from('training_subjects').select('id,name,filiere,semester_number').eq('is_active',true).order('filiere').order('semester_number').order('name'),
+   db.from('ifpasp_subject_fees').select('subject_id,amount_xof'),
+   db.from('ifpasp_enrollment_fees').select('filiere,amount_xof'),
+   db.from('profiles').select('filiere').eq('role','student'),
+   db.from('filiere_curricula').select('filiere,semester_count').order('filiere')
+  ]);
+  for(const r of [sr,fr,er,pr,cr])if(r.error)throw r.error;
+  const subjects=sr.data||[],fees=new Map((fr.data||[]).map(x=>[x.subject_id,Number(x.amount_xof)])),enrollmentFees=new Map((er.data||[]).map(x=>[x.filiere,Number(x.amount_xof)])),tracks=new Set();
+  for(const list of [cr.data||[],pr.data||[],subjects,er.data||[]])for(const x of list)if(x.filiere)tracks.add(x.filiere);
+  const orderedTracks=[...tracks].sort((a,b)=>a.localeCompare(b,'fr'));
+  host.append(node('p',{class:'lms-intro',text:'Sélectionnez une filière pour gérer ses matières, ses frais d’inscription et les autres frais qui pourront être ajoutés ultérieurement.'}));
+  if(!orderedTracks.length){host.append(note('Aucune filière n’est encore programmée. Ajoutez d’abord les filières dans « Programmer les matières ».'));return;}
+  const chooser=node('section',{class:'lms-fee-track-grid'}),workspace=node('section',{class:'lms-fee-workspace'});workspace.hidden=true;
+  const style=node('style');style.textContent='.lms-fee-track-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px;margin:18px 0}.lms-fee-track{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:18px;border:1px solid #dce6ef;border-radius:14px;background:linear-gradient(135deg,#edf5ff,#fff);color:#173a5c;cursor:pointer;font-weight:800;min-height:76px;box-shadow:0 7px 18px #18324e0a}.lms-fee-track:nth-child(3n+2){background:linear-gradient(135deg,#e9f7f3,#fff)}.lms-fee-track:nth-child(3n){background:linear-gradient(135deg,#f2edff,#fff)}.lms-fee-track:hover{border-color:#8caac5;transform:translateY(-2px)}.lms-fee-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.lms-fee-tabs button{border:1px solid #d8e2ec;border-radius:8px;padding:10px 14px;background:#f4f7fa;color:#244764;font-weight:800;cursor:pointer}.lms-fee-tabs button[aria-pressed=true]{background:#12395f;color:#fff;border-color:#12395f}.lms-fee-workspace{padding:18px;border:1px solid #e1e8ef;border-radius:14px;background:#fbfcfe}@media(max-width:560px){.lms-fee-track-grid{grid-template-columns:1fr 1fr;gap:9px}.lms-fee-track{padding:13px;font-size:12px;min-height:70px}}';
+  const heading=node('h4',{text:'Choisir une filière'});host.append(style,heading,chooser,workspace);
+  const openTrack=track=>{
+   chooser.hidden=true;heading.hidden=true;workspace.hidden=false;workspace.replaceChildren();
+   workspace.append(button('← Retour aux filières',()=>{workspace.hidden=true;chooser.hidden=false;heading.hidden=false;jumpTo(heading);},'secondary'),node('h3',{text:track}),node('p',{class:'lms-intro',text:'Gérez les différentes catégories de frais associées à cette filière.'}));
+   const tabs=node('div',{class:'lms-fee-tabs','aria-label':'Catégories de tarifs'}),content=node('div');workspace.append(tabs,content);
+   const show=id=>{content.replaceChildren();tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.category===id)));if(id==='subjects')renderSubjects();else if(id==='enrollment')renderEnrollment();else renderOther();};
+   [['subjects','Matières'],['enrollment','Frais d’inscription'],['other','Autres frais · À venir']].forEach(([id,label])=>tabs.append(node('button',{type:'button',text:label,dataset:{category:id},'aria-pressed':id==='subjects'?'true':'false',onclick:()=>show(id)})));
+   function renderSubjects(){
+    const items=subjects.filter(x=>x.filiere===track);content.append(node('h4',{text:'Tarification des matières'}),node('p',{class:'lms-intro',text:items.length+' matière(s) programmée(s) dans cette filière.'}));
+    if(!items.length){content.append(note('Aucune matière n’est encore programmée pour cette filière.'));return;}
+    for(const sub of items){
+     const row=node('div',{class:'lms-grid lms-card',style:'grid-template-columns:minmax(0,1fr) minmax(130px,200px) auto;align-items:end'}),amount=input('number','Montant en FCFA',fees.has(sub.id)?String(fees.get(sub.id)):'');amount.min='0';amount.step='1';amount.required=true;
+     const save=button('Enregistrer',async()=>{const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<0)return message(row,'Montant invalide.',true);save.disabled=true;try{const me=await db.auth.getUser(),q=await db.from('ifpasp_subject_fees').upsert({subject_id:sub.id,amount_xof:n,updated_at:new Date().toISOString(),updated_by:me.data?.user?.id},{onConflict:'subject_id'});if(q.error)throw q.error;fees.set(sub.id,n);message(row,'Tarif enregistré pour cette matière.');}catch(e){message(row,e.message,true);}finally{save.disabled=false;}});
+     row.append(node('div',{},[node('strong',{text:sub.name}),node('p',{class:'lms-meta',text:'Semestre '+sub.semester_number})]),field('Frais (FCFA)',amount),save);content.append(row);
+    }
+   }
+   function renderEnrollment(){
+    content.append(node('h4',{text:'Frais d’inscription'}),node('p',{class:'lms-intro',text:'Montant appliqué une seule fois à chaque étudiant inscrit dans cette filière.'}));
+    const row=node('div',{class:'lms-grid lms-card',style:'grid-template-columns:minmax(0,1fr) minmax(150px,220px) auto;align-items:end'}),amount=input('number','Frais d’inscription (FCFA)',enrollmentFees.has(track)?String(enrollmentFees.get(track)):'');amount.min='0';amount.step='1';amount.required=true;
+    const save=button('Enregistrer',async()=>{const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<0)return message(row,'Montant invalide.',true);save.disabled=true;try{const me=await db.auth.getUser(),q=await db.from('ifpasp_enrollment_fees').upsert({filiere:track,amount_xof:n,updated_at:new Date().toISOString(),updated_by:me.data?.user?.id},{onConflict:'filiere'});if(q.error)throw q.error;enrollmentFees.set(track,n);message(row,'Frais d’inscription enregistrés pour '+track+'.');}catch(e){message(row,e.message,true);}finally{save.disabled=false;}});
+    row.append(field('Montant (FCFA)',amount),save);content.append(row);
+   }
+   function renderOther(){content.append(node('h4',{text:'Autres frais'}),note('Cette rubrique est réservée aux autres catégories de frais qui seront ajoutées ultérieurement.'),node('div',{class:'lms-card'},[node('strong',{text:'Catégories complémentaires'}),node('p',{class:'lms-meta',text:'Les frais supplémentaires pourront être créés et configurés ici dans une prochaine mise à jour. Aucun montant n’est appliqué pour le moment.'})]));}
+   show('subjects');jumpTo(workspace);
+  };
+  orderedTracks.forEach(track=>{const count=subjects.filter(x=>x.filiere===track).length;chooser.append(node('button',{type:'button',class:'lms-fee-track',onclick:()=>openTrack(track)},[node('span',{text:track}),node('span',{text:count+' matière(s) →',style:'font-size:11px;color:#657b91;white-space:nowrap'})]));});
+  host.append(note('Les tarifs sont enregistrés par filière. Les changements s’appliquent aux prochaines demandes de paiement; les paiements déjà soumis conservent leur montant initial.'));
  }
  async function paymentReviewManager(host){
   host.replaceChildren();const r=await db.from('ifpasp_payment_submissions').select('*').order('submitted_at',{ascending:false});if(r.error)throw r.error;const rows=r.data||[];if(!rows.length){host.append(note('Aucun paiement soumis.'));return;}
