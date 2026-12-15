@@ -30,7 +30,7 @@
   if(main&&!main.id) main.id="main-content";
   let generatedFieldId=0;
   const labelControls = root => {
-    $('input:not([type="hidden"]),select,textarea',root).forEach(el=>{
+    $$('input:not([type="hidden"]),select,textarea',root).forEach(el=>{
       if(el.labels?.length || el.hasAttribute("aria-label") || el.hasAttribute("aria-labelledby")) return;
       if(!el.id) {
         do { generatedFieldId+=1; el.id="ifpasp-field-"+generatedFieldId; }
