@@ -92,7 +92,7 @@ style.textContent += `
 #ifpasp-public-site .brand{gap:13px}
 #ifpasp-public-site .brand .institution-logo{width:58px;height:58px;object-fit:contain;flex:none}
 #ifpasp-public-site .brand .seal{display:none}
-#ifpasp-public-site .hero{min-height:650px;background:linear-gradient(90deg,rgba(8,29,51,.88),rgba(8,29,51,.58)),url("/assets/affiche-filieres.webp") center/cover no-repeat}
+#ifpasp-public-site .hero{min-height:650px;background:linear-gradient(90deg,rgba(8,29,51,.88),rgba(8,29,51,.58)),url("/assets/affiche-filieres.jpg") center/cover no-repeat}
 #ifpasp-public-site .hero .wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(320px,.88fr);align-items:center;gap:42px;padding:58px 0}
 #ifpasp-public-site .hero-copy{min-width:0}
 #ifpasp-public-site #authBox{display:block!important;visibility:visible!important;position:relative;z-index:2;width:100%;max-width:470px;margin:0 auto;padding:28px;background:rgba(255,255,255,.97);color:#1c2d40;border:1px solid rgba(255,255,255,.7);border-radius:9px;box-shadow:0 22px 65px rgba(0,0,0,.25)}
@@ -121,7 +121,7 @@ style.textContent += `
 #ifpasp-public-site .btn{border-radius:7px;background:linear-gradient(115deg,#087e8b,#07516d);border:0;box-shadow:0 8px 22px rgba(8,126,139,.22);transition:transform .22s,box-shadow .22s}
 #ifpasp-public-site .btn:hover{transform:translateY(-3px);box-shadow:0 14px 28px rgba(8,126,139,.3)}
 #ifpasp-public-site .btn.gold{background:linear-gradient(115deg,#ffd36b,#f5a623);color:#152b40!important;box-shadow:0 9px 24px rgba(245,185,66,.25)}
-#ifpasp-public-site .hero{position:relative;isolation:isolate;min-height:690px;overflow:hidden;background:linear-gradient(105deg,rgba(4,20,39,.97) 0%,rgba(5,43,67,.88) 48%,rgba(5,85,94,.38) 100%),url("/assets/affiche-filieres.webp") center/cover no-repeat}
+#ifpasp-public-site .hero{position:relative;isolation:isolate;min-height:690px;overflow:hidden;background:linear-gradient(105deg,rgba(4,20,39,.97) 0%,rgba(5,43,67,.88) 48%,rgba(5,85,94,.38) 100%),url("/assets/affiche-filieres.jpg") center/cover no-repeat}
 #ifpasp-public-site .hero:before{content:"";position:absolute;z-index:-1;width:520px;height:520px;right:-100px;top:-170px;border-radius:50%;background:radial-gradient(circle,rgba(240,107,79,.42),rgba(240,107,79,0) 68%);animation:ifpaspFloat 9s ease-in-out infinite alternate}
 #ifpasp-public-site .hero:after{content:"";position:absolute;z-index:-1;width:480px;height:480px;left:28%;bottom:-340px;border-radius:50%;background:radial-gradient(circle,rgba(8,126,139,.55),rgba(8,126,139,0) 70%);animation:ifpaspFloat 12s ease-in-out infinite alternate-reverse}
 #ifpasp-public-site .hero .wrap{min-height:690px}
@@ -196,11 +196,11 @@ const strengths=[
 const fees=F.map(f=>({name:f[0],v:f.slice(1),domain:D.findIndex(d=>d[4].includes(f[0]))}));
 const feeRows=i=>fees.filter(x=>x.domain===i).map(x=>'<tr><td>'+esc(x.name)+'</td>'+x.v.map(v=>'<td>'+money(v)+'</td>').join("")+'</tr>').join("");
 root.innerHTML=`
-<div class="top"><div class="wrap"><span>📍 Kara–Tomdè · Préfecture de la Kozah</span><span>☎ +228 90 00 54 72　 ·　✉ institutaliama.tg@gmail.com</span></div></div>
-<header><div class="wrap nav"><a class="brand" href="#presentation"><img class="institution-logo" src="/assets/logo-ifpaspw.jpg" alt="Logo officiel IFPASP-W"><span>IFPASP-W’s<small>INSTITUT DE FORMATION PROFESSIONNELLE</small></span></a><button class="menu" aria-label="Menu">☰</button><nav><a href="#presentation">1. Présentation</a><a href="#formations">2. Formations</a><a href="#inscription">3. Inscription</a></nav><a class="btn" href="#inscription">Candidater　→</a></div></header>
+<div class="top"><div class="wrap"><span>📍 Kara–Tomdè · Préfecture de la Kozah</span><span>☎ +228 90 00 54 72</span></div></div>
+<header><div class="wrap nav"><a class="brand" href="#presentation"><img class="institution-logo" src="/assets/logo-ifpaspw.jpg" alt="Logo officiel IFPASP-W"><span>IFPASP-W<small>INSTITUT DE FORMATION PROFESSIONNELLE</small></span></a><button class="menu" aria-label="Menu">☰</button><nav><a href="#presentation">1. Présentation</a><a href="#formations">2. Formations</a><a href="#inscription">3. Inscription</a></nav><a class="btn" href="#inscription">Candidater　→</a></div></header>
 <main>
-<section class="hero" id="presentation"><div class="wrap"><div class="eyebrow">Institut de Formation Professionnelle en Arts et Sciences Pluridisciplinaires</div><h1>Votre avenir professionnel commence ici.</h1><p>L’IFPASP-W’s accompagne les jeunes, étudiants, travailleurs et personnes en reconversion dans l’acquisition de compétences utiles, le développement de leur potentiel et la préparation de leur avenir professionnel.</p><div class="actions"><a class="btn gold" href="#formations">Découvrir les formations</a><a class="btn" href="#inscription">S’inscrire à l’Institut</a></div></div></section>
-<section class="section" id="atouts"><div class="wrap"><div class="section-head"><div class="eyebrow">01 · L’Institut</div><h2>Pourquoi choisir l’IFPASP-W’s ?</h2><p class="lead">Un cadre de formation pluridisciplinaire qui associe compétences professionnelles, pratique, innovation et accompagnement. Notre ambition : vous aider à construire un projet professionnel solide et réaliste.</p></div><div class="strengths">${strengths.map(x=>'<article class="strength"><div class="ico">'+x[0]+'</div><h3>'+x[1]+'</h3><p>'+x[2]+'</p></article>').join("")}</div>
+<section class="hero" id="presentation"><div class="wrap"><div class="eyebrow">Institut de Formation Professionnelle en Arts et Sciences Pluridisciplinaires</div><h1>Votre avenir professionnel commence ici.</h1><p>L’IFPASP-W accompagne les jeunes, étudiants, travailleurs et personnes en reconversion dans l’acquisition de compétences utiles, le développement de leur potentiel et la préparation de leur avenir professionnel.</p><div class="actions"><a class="btn gold" href="#formations">Découvrir les formations</a><a class="btn" href="#inscription">S’inscrire à l’Institut</a></div></div></section>
+<section class="section" id="atouts"><div class="wrap"><div class="section-head"><div class="eyebrow">01 · L’Institut</div><h2>Pourquoi choisir l’IFPASP-W ?</h2><p class="lead">Un cadre de formation pluridisciplinaire qui associe compétences professionnelles, pratique, innovation et accompagnement. Notre ambition : vous aider à construire un projet professionnel solide et réaliste.</p></div><div class="strengths">${strengths.map(x=>'<article class="strength"><div class="ico">'+x[0]+'</div><h3>'+x[1]+'</h3><p>'+x[2]+'</p></article>').join("")}</div>
 
 <div class="photo-stories" aria-label="La vie et les apprentissages à l’IFPASP-W">
 <figure class="photo-story"><img src="${image("photo-1523580494863-6f3031224c94")}" alt="Étudiants en formation" loading="lazy"><figcaption>Apprendre et progresser ensemble</figcaption></figure>
@@ -257,7 +257,7 @@ root.innerHTML=`
 <button class="btn" type="submit">Valider mon inscription et créer mon espace étudiant　→</button><p class="form-note">Le compte étudiant sera créé et le dossier enregistré uniquement après validation complète de ce formulaire. Une confirmation par e-mail peut être nécessaire.</p>
 </form></div></section>
 </main>
-<footer><div class="wrap foot"><div><strong>IFPASP-W’s</strong><p>Institut de Formation Professionnelle<br>en Arts et Sciences Pluridisciplinaires</p><p>Se former aujourd’hui, réussir demain.<br>Des compétences pour bâtir votre avenir !</p></div><div><strong>Renseignements et inscriptions</strong><p>📍 Kara–Tomdè, route de Kétao, ancien JVA,<br>villa collée à la mosquée Aladji-Ankou.</p><p>📱 WhatsApp : +228 90 00 54 72<br>✉ institutaliama.tg@gmail.com</p><p>Agréments : arrêtés N°2025/158 et N°2025/163/METFPA/CAB/SE-CCCS</p></div></div></footer>
+<footer><div class="wrap foot"><div><strong>IFPASP-W</strong><p>Institut de Formation Professionnelle<br>en Arts et Sciences Pluridisciplinaires</p><p>Se former aujourd’hui, réussir demain.<br>Des compétences pour bâtir votre avenir !</p></div><div><strong>Renseignements et inscriptions</strong><p>📍 Kara–Tomdè, route de Kétao, ancien JVA,<br>villa collée à la mosquée Aladji-Ankou.</p><p>📱 WhatsApp : +228 90 00 54 72</p><p>Agréments : arrêtés N°2025/158 et N°2025/163/METFPA/CAB/SE-CCCS</p></div></div></footer>
 <div class="portal-slot" id="espace"><div class="wrap"><h2>Espace étudiant et administration</h2><p class="lead">Connectez-vous à votre espace personnel.</p></div></div>
 `;
 
@@ -271,10 +271,14 @@ root.querySelectorAll('a[href="#inscription"]').forEach(link=>link.addEventListe
  event.preventDefault();if(registration){registration.hidden=false;registration.scrollIntoView({behavior:"auto",block:"start"});}
 }));
 document.body.appendChild(root);
+document.title="IFPASP-W | Institut de formation professionnelle à Kara";
+let descriptionMeta=document.querySelector('meta[name="description"]');
+if(!descriptionMeta){descriptionMeta=document.createElement("meta");descriptionMeta.name="description";document.head.appendChild(descriptionMeta);}
+descriptionMeta.content="Découvrez l’Institut de Formation Professionnelle en Arts et Sciences Pluridisciplinaires (IFPASP-W), ses formations et les modalités d’admission à Kara-Tomdè, Togo.";
 legacy.forEach(el=>el.remove());
 document.body.classList.add("ifpasp-modern-site");
 const slot=root.querySelector("#espace");
-if(oldDash)slot.appendChild(oldDash);
+if(oldDash){const privateDashboard=document.createElement("template");privateDashboard.id="ifpasp-private-dashboard-template";privateDashboard.content.appendChild(oldDash);slot.appendChild(privateDashboard);}
 if(oldPortal&&oldPortal!==slot){oldPortal.hidden=true;oldPortal.style.display="none";}
 const menu=root.querySelector(".menu"),nav=root.querySelector("nav");
 menu.addEventListener("click",()=>nav.classList.toggle("open"));
