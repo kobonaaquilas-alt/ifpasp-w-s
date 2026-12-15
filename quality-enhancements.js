@@ -86,4 +86,6 @@
     const menu=event.target.closest("button.menu");
     if(menu) menu.setAttribute("aria-expanded",menu.getAttribute("aria-expanded")==="true"?"false":"true");
   });
+  // Révéler la version reconstruite après l’exécution des scripts defer précédents.
+  document.documentElement.classList.remove("ifpasp-booting");
 })();
