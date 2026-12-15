@@ -118,6 +118,12 @@ try {
   assert(lmsSource.includes("const downloadEnrollment=button('Télécharger ma fiche d’inscription',()=>downloadEnrollmentPdf()"), "Le téléchargement PDF doit rester exclusivement lié à son option");
    assert(lmsSource.includes("lms-enrollment-readonly") && lmsSource.includes("lms-enrollment-data") && lmsSource.includes("Ces renseignements sont ceux transmis lors de votre inscription") && lmsSource.includes("A. État civil") && lmsSource.includes("B. Niveau d’études et situation professionnelle"), "La consultation en lecture seule des renseignements complets du formulaire d’inscription est absente");
    assert(lmsSource.includes("pdf.save(") && lmsSource.includes("Fiche-inscription-IFPASP-W-") && lmsSource.includes("downloadEnrollmentPdf"), "La génération et le téléchargement du PDF de la fiche d’inscription sont absents");
+   assert(lmsSource.includes("lms-life-hero") && lmsSource.includes("Ma progression scolaire") && lmsSource.includes("lms-life-ring"), "La progression visuelle de la vie scolaire est absente");
+   assert(lmsSource.includes("Revoir mes leçons") && lmsSource.includes("lms-review-lessons") && lmsSource.includes("Mode révision"), "L’espace de révision des leçons terminées est absent");
+   assert(lmsSource.includes("mark_training_session_viewed") && lmsSource.includes("training_session_views"), "Le suivi automatique des leçons consultées est absent");
+   assert(lmsSource.includes("completedProgramDirectory") && lmsSource.includes("pastExamDirectory") && lmsSource.includes("Voir les formations déjà faites") && lmsSource.includes("Voir les examens passés"), "Les archives administrateur des formations et examens sont absentes");
+   assert(lmsSource.includes("archived_at") && lmsSource.includes("showPastProgram") && lmsSource.includes("showPastExam"), "Le classement et la consultation des contenus archivés sont absents");
+   assert(lmsSource.includes("Les examens déjà soumis ont été retirés de cette liste") && lmsSource.includes("completedExamIds"), "Les examens déjà soumis ne sont pas retirés du compte étudiant");
   assert(lmsSource.includes("verify_ifpasp_diploma") && lmsSource.includes("new QRCode") && lmsSource.includes("Scanner pour vérifier"), "Le QR code et la vérification publique du diplôme sont absents");
 
 
