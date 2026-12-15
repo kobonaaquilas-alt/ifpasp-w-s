@@ -95,6 +95,41 @@ try {
   assert(await page.locator("#dashboard").count() === 0, "Le tableau de bord ne doit pas être présent dans la page publique avant authentification");
   assert(!(await page.locator("body").evaluate(el => el.classList.contains("ifpasp-portal-only"))), "La page publique doit rester active avant connexion");
 
+  // Vérifier que les portails privés sont montés même si le tableau de bord
+  // est injecté dans le DOM seulement après l'authentification.
+  await page.evaluate(() => {
+    const template = document.querySelector("#ifpasp-private-dashboard-template");
+    const space = document.querySelector("#espace");
+    window.supabase = { createClient: () => ({
+      from: () => {
+        const query = {
+          select() { return this; }, is() { return this; }, eq() { return this; },
+          order() { return this; }, limit() { return this; },
+          then(resolve) { resolve({ data: [], error: null }); }
+        };
+        return query;
+      }
+    }) };
+    space.appendChild(template.content.cloneNode(true));
+    template.remove();
+    const dashboard = document.querySelector("#dashboard");
+    dashboard.classList.remove("hidden");
+    document.querySelector("#adminView").classList.remove("hidden");
+    document.querySelector("#studentView").classList.add("hidden");
+  });
+  await page.waitForSelector("#ifpaspLmsAdmin .lms-admin-tile", { timeout: 10000 });
+  assert(await page.locator("#ifpaspLmsAdmin .lms-admin-tile").count() >= 8, "Les options du compte administrateur ne sont pas restaurées après l’injection du tableau de bord.");
+  await page.evaluate(() => {
+    document.querySelector("#dashboard").classList.add("hidden");
+    document.querySelector("#adminView").classList.add("hidden");
+    document.querySelector("#studentView").classList.remove("hidden");
+    document.querySelector("#dashboard").classList.remove("hidden");
+  });
+  await page.waitForSelector("#ifpaspLmsStudent .lms-student-option", { timeout: 10000 });
+  assert(await page.locator("#ifpaspLmsStudent .lms-student-option").count() === 8, "Les options du compte étudiant ne sont pas restaurées après l’injection du tableau de bord.");
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.waitForSelector("#ifpasp-public-site", { timeout: 30000 });
+
   assert(await page.locator('script[src^="/auth-portal.js"]').count() === 1, "Module de connexion absent");
   assert(await page.locator('script[src^="/lms-portal.js"]').count() === 1, "Module de formation en ligne absent");
   const lmsResponse = await page.request.get(new URL("/lms-portal.js", baseURL).toString());
