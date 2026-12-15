@@ -117,6 +117,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
  const view=node('section',{class:'lms-admin-view'});view.hidden=true;root.append(hero,dashboard,view);
  const menu=[
   {id:'students',icon:'♙',title:'Informations des étudiants',desc:'Dossiers classés par filière et parcours.',count:students.length,cls:'blue'},
+  {id:'fees',icon:'₣',title:'Tarifs des matières',desc:'Définir les frais par matière et par filière.',count:null,cls:'teal'},
+  {id:'payments',icon:'▣',title:'Paiements à valider',desc:'Consulter les justificatifs et valider les règlements.',count:null,cls:'amber'},
   {id:'subjects',icon:'▦',title:'Programmer les matières',desc:'Créer le catalogue des matières par filière.',count:null,cls:'blue'},
   {id:'programs',icon:'▤',title:'Formation',desc:'Programmer une formation ou consulter les formations programmées.',count:programs.length,cls:'teal'},
   {id:'exams',icon:'▣',title:'Examen',desc:'Programmer un examen indépendant ou consulter les examens programmés.',count:null,cls:'violet'},
@@ -145,6 +147,8 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
     actions.append(button(isExam?'Examens rendus':'Évaluations de formation',async()=>{workspace.replaceChildren();await submissionQueue(workspace,isExam?'exam':'training');jumpTo(workspace);},'secondary'));
     body.append(actions,workspace);
    }
+   if(id==='fees')await subjectFeeManager(body);
+   if(id==='payments')await paymentReviewManager(body);
    if(id==='claims')await claimManager(body);
    if(id==='reviews')await reviewQueue(body);
    if(id==='transcript')await transcriptTemplateManager(body);
@@ -157,6 +161,33 @@ body.ifpasp-admin-clean #dashboard #adminView{margin-top:0!important}
   m.count===null?null:node('span',{class:'tile-count',text:String(m.count)}),
   node('strong',{text:m.title}),node('small',{text:m.desc})
  ]);dashboard.append(b);});
+
+ async function subjectFeeManager(host){
+  host.replaceChildren();const [sr,fr]=await Promise.all([db.from('training_subjects').select('id,name,filiere,semester_number').eq('is_active',true).order('filiere').order('semester_number').order('name'),db.from('ifpasp_subject_fees').select('subject_id,amount_xof')]);if(sr.error||fr.error)throw(sr.error||fr.error);
+  const fees=new Map((fr.data||[]).map(x=>[x.subject_id,Number(x.amount_xof)])),groups=new Map();for(const x of sr.data||[]){const k=x.filiere||'Filière non renseignée';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);}
+  if(!groups.size){host.append(note('Aucune matière active. Programmez les matières avant de définir les tarifs.'));return;}
+  host.append(node('p',{class:'lms-intro',text:'Définissez le coût de chaque matière en FCFA. Le total de chaque étudiant sera calculé automatiquement selon les matières actives de sa filière.'}));
+  for(const [track,items] of groups){const group=node('details',{class:'lms-panel'});group.append(node('summary',{text:track+' · '+items.length+' matière(s)'}));
+   for(const sub of items){const row=node('div',{class:'lms-grid lms-card',style:'grid-template-columns:minmax(0,1fr) minmax(130px,200px) auto;align-items:end'}),amount=input('number','Montant FCFA',fees.has(sub.id)?String(fees.get(sub.id)):'');amount.min='0';amount.step='1';amount.required=true;
+    const save=button('Enregistrer',async()=>{const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<0)return message(row,'Montant invalide.',true);save.disabled=true;try{const me=await db.auth.getUser(),q=await db.from('ifpasp_subject_fees').upsert({subject_id:sub.id,amount_xof:n,updated_at:new Date().toISOString(),updated_by:me.data?.user?.id},{onConflict:'subject_id'});if(q.error)throw q.error;fees.set(sub.id,n);message(row,'Tarif enregistré.');}catch(e){message(row,e.message,true);}finally{save.disabled=false;}});
+    row.append(node('div',{},[node('strong',{text:sub.name}),node('p',{class:'lms-meta',text:'Semestre '+sub.semester_number})]),field('Frais (FCFA)',amount),save);group.append(row);
+   }host.append(group);
+  }host.append(note('Les modifications s’appliquent aux prochaines demandes. Un paiement déjà soumis conserve son montant initial.'));
+ }
+ async function paymentReviewManager(host){
+  host.replaceChildren();const r=await db.from('ifpasp_payment_submissions').select('*').order('submitted_at',{ascending:false});if(r.error)throw r.error;const rows=r.data||[];if(!rows.length){host.append(note('Aucun paiement soumis.'));return;}
+  const ids=[...new Set(rows.map(x=>x.student_id))],pr=await db.from('profiles').select('id,last_name,first_names,email,filiere').in('id',ids);if(pr.error)throw pr.error;const people=new Map((pr.data||[]).map(x=>[x.id,x]));
+  for(const pay of rows){const p=people.get(pay.student_id)||{},card=node('article',{class:'lms-card'}),name=[p.first_names,p.last_name].filter(Boolean).join(' ')||p.email||'Étudiant';
+   card.append(node('div',{style:'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap'},[node('h4',{text:name}),node('span',{class:'lms-status'+(pay.status==='approved'?' good':''),text:({pending:'En attente',approved:'Validé',rejected:'Rejeté'})[pay.status]||pay.status})]));
+   card.append(node('p',{class:'lms-meta',text:(p.filiere||pay.filiere)+' · '+pay.subject_count+' matière(s) · '+Number(pay.amount_total_xof).toLocaleString('fr-FR')+' FCFA · '+new Date(pay.submitted_at).toLocaleString('fr-FR')}));
+   const signed=await db.storage.from('ifpasp-student-work').createSignedUrl(pay.proof_path,3600);if(!signed.error){card.append(node('a',{href:signed.data.signedUrl,target:'_blank',rel:'noopener noreferrer',text:'Ouvrir le justificatif'}));if(!/\.pdf$/i.test(pay.proof_path))card.append(node('img',{src:signed.data.signedUrl,alt:'Justificatif de paiement',style:'display:block;max-width:100%;max-height:320px;object-fit:contain;margin-top:10px'}));}
+   const detail=node('details',{class:'lms-panel'});detail.append(node('summary',{text:'Détail des matières'}));(Array.isArray(pay.subject_snapshot)?pay.subject_snapshot:[]).forEach(x=>detail.append(node('p',{class:'lms-meta',text:'Semestre '+x.semester+' · '+x.name+' · '+Number(x.amount_xof).toLocaleString('fr-FR')+' FCFA'})));card.append(detail);
+   if(pay.status==='pending'){const reason=input('text','Motif du rejet (facultatif)'),actions=node('div',{class:'lms-actions'});
+    actions.append(button('Valider le paiement',async()=>{const me=await db.auth.getUser(),u=await db.from('ifpasp_payment_submissions').update({status:'approved',reviewed_by:me.data?.user?.id}).eq('id',pay.id).eq('status','pending');if(u.error)return message(card,u.error.message,true);await paymentReviewManager(host);}));
+    actions.append(field('Motif du rejet',reason),button('Rejeter',async()=>{const me=await db.auth.getUser(),u=await db.from('ifpasp_payment_submissions').update({status:'rejected',rejection_reason:reason.value.trim()||null,reviewed_by:me.data?.user?.id}).eq('id',pay.id).eq('status','pending');if(u.error)return message(card,u.error.message,true);await paymentReviewManager(host);},'danger'));card.append(actions);
+   }else if(pay.status==='approved')card.append(note('Reçu : '+pay.receipt_number+' · validation : '+(pay.reviewed_at?new Date(pay.reviewed_at).toLocaleString('fr-FR'):'—')));else if(pay.rejection_reason)card.append(note('Motif : '+pay.rejection_reason,true));host.append(card);
+  }
+ }
  async function diplomaDirectory(host){
   host.replaceChildren();
   const result=await db.from('student_diplomas').select('certificate_number,issued_at,profiles(first_names,last_name,email),training_programs(title,domain)').order('issued_at',{ascending:false});
@@ -849,6 +880,7 @@ async function uploadAdminPaper(file,ownerId){
 }
 async function renderStudent(root){
  root.replaceChildren();
+ const me0=await db.auth.getUser(),u0=me0.data?.user,access0=u0?await db.from('profiles').select('payment_status').eq('id',u0.id).maybeSingle():{data:null};if(access0.error)throw access0.error;const paymentLocked=access0.data?.payment_status!=='paid';
  const nav=node('div',{class:'lms-student-home'}),sections=node('div',{class:'lms-student-sections'}),pages=new Map();
  const definitions=[
   {id:'profile',icon:'♙',title:'Mon profil',desc:'Mes informations personnelles et scolaires.'},
@@ -857,7 +889,7 @@ async function renderStudent(root){
   {id:'lessons',icon:'▣',title:'Revoir mes leçons',desc:'Retrouver les matières déjà étudiées.'},
   {id:'exams',icon:'▣',title:'Mes examens',desc:'Mes examens programmés et mes compositions.'},
   {id:'claims',icon:'✉',title:'Réclamations',desc:'Envoyer une demande et suivre son traitement.'},
-  {id:'enrollment-sheet',icon:'▧',title:'Inscription',desc:'Voir mon inscription et imprimer ma fiche officielle.'},
+  {id:'enrollment-sheet',icon:'▧',title:'Inscription et paiement',desc:'Consulter votre dossier, payer les frais et télécharger vos fiches.'},
   {id:'diplomas',icon:'🏅',title:'Attestations et diplômes',desc:'Suivre mon admissibilité et obtenir mon diplôme.'}
  ];
  const hero=node('section',{class:'lms-portal-hero lms-student-hero'},[node('div',{class:'lms-portal-hero-copy'},[node('span',{class:'lms-hero-kicker',text:'IFPASP-W · ESPACE ÉTUDIANT'}),node('h2',{text:'Votre avenir se construit ici.'}),node('p',{text:'Retrouvez votre parcours, vos cours et vos résultats dans un espace pensé pour apprendre et progresser à votre rythme.'}),node('span',{class:'lms-hero-tag',text:'Apprendre · Progresser · Réussir'})])]);
@@ -901,11 +933,11 @@ async function renderStudent(root){
  root.append(hero,style,nav,sections);
  const showHome=()=>{sections.replaceChildren();nav.hidden=false;jumpTo(root);};
  const openPage=id=>{nav.hidden=true;sections.replaceChildren();const def=definitions.find(x=>x.id===id),page=pages.get(id)||node('div');const section=node('section',{class:'lms-student-section'});section.append(node('div',{class:'lms-student-section-head'},[button('← Options',showHome,'secondary'),node('h3',{text:def.title})]),page);sections.append(section);jumpTo(section);};
- definitions.forEach(def=>nav.append(node('button',{type:'button',class:'lms-student-option',onclick:()=>openPage(def.id)},[node('span',{class:'student-icon',text:def.icon}),node('strong',{text:def.title}),node('small',{text:def.desc})])));
- const staging=node('div');await renderStudentContent(staging);
+ definitions.filter(def=>!paymentLocked||def.id==='enrollment-sheet').forEach(def=>nav.append(node('button',{type:'button',class:'lms-student-option',onclick:()=>openPage(def.id)},[node('span',{class:'student-icon',text:def.icon}),node('strong',{text:def.title}),node('small',{text:def.desc})])));
+ const staging=node('div');if(!paymentLocked)await renderStudentContent(staging);
  const profilePage=node('div'),schoolPage=node('div'),subjectsPage=node('div'),lessonsPage=node('div'),examsPage=node('div'),claimsPage=node('div');
  const me=await db.auth.getUser(),user=me.data?.user;
- const pr=user?await db.from('profiles').select('last_name,first_names,email,filiere,parcours,study_level,enrollment_status,academic_year').eq('id',user.id).maybeSingle():{data:null};if(pr.error)throw pr.error;
+ const pr=user?await db.from('profiles').select('last_name,first_names,email,filiere,parcours,study_level,enrollment_status,academic_year,payment_status').eq('id',user.id).maybeSingle():{data:null};if(pr.error)throw pr.error;
  const p=pr.data||{},profileGrid=node('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px'});
  [['Nom et prénoms',[p.first_names,p.last_name].filter(Boolean).join(' ')||'—'],['Adresse e-mail',p.email||user?.email||'—'],['Filière',p.filiere||'—'],['Parcours',p.parcours||'—'],['Niveau d’étude',p.study_level||'—'],['Année académique',p.academic_year||'—'],['Statut du dossier',p.enrollment_status==='validated'?'Inscription validée':p.enrollment_status==='pending'?'En attente de validation':p.enrollment_status||'—']].forEach(([label,value])=>profileGrid.append(node('div',{class:'lms-card',style:'margin:0'},[node('span',{class:'lms-small',text:label}),node('strong',{text:String(value),style:'display:block;color:#1c3e5d;margin-top:5px;overflow-wrap:anywhere'})])));
  profilePage.append(profileGrid);
