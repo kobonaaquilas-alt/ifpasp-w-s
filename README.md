@@ -12,7 +12,7 @@ Le fichier `wrangler.jsonc` publie le contenu du dossier `public/` comme assets 
 ### Construction du site
 
 L'archive `IFPASP-Ws-portail-final(2).zip` contient le site institutionnel et ses images.
-Le script `build.sh` extrait le site, prépare les images et ajoute le module d'inscription/connexion étudiant.
+Le script `build.sh` extrait le site, corrige les textes et les métadonnées, améliore l’accessibilité (libellés, textes alternatifs, chargement différé), prépare les variantes responsives des images Unsplash et ajoute les modules d’inscription, de connexion et de gestion pédagogique. Il génère aussi `public/_headers` pour appliquer les en-têtes HTTP de sécurité.
 
 Dans Cloudflare > Workers & Pages > ifpasp-w > Settings > Builds, utiliser :
 
