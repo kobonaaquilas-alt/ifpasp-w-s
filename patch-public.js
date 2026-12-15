@@ -8,7 +8,7 @@ html = html
   .replaceAll("IFPASP-WINSTITUT", "IFPASP-W — INSTITUT")
   .replaceAll("AdresseKara-Tomdè", "Adresse : Kara-Tomdè")
   .replaceAll("Téléphone / WhatsApp+228", "Téléphone / WhatsApp : +228")
-  .replaceAll("E-mailinstitutaliama.tg@gmail.com", "Contact par WhatsApp : +228 90 00 54 72")
+  .replaceAll("E-mailinstitutaliama.tg@gmail.com", "Coordonnées de contact à confirmer")
   .replaceAll("institutaliama.tg@gmail.com", "")
   .replaceAll("✉", "");
 
