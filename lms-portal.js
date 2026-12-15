@@ -828,8 +828,43 @@ async function renderStudent(root){
   '<div class="sign"><div>Signature de l’étudiant</div><div>Réservé à l’administration<br>Visa, signature et cachet</div></div><div class="foot">IFPASP-W’s · Des formations professionnelles accessibles pour construire votre avenir · Document généré depuis l’espace étudiant.</div></body></html>';
   return html;
  };
+ const downloadEnrollmentPdf=async()=>{
+  const JsPDF=await loadPdfLibrary(),pdf=new JsPDF({orientation:'portrait',unit:'mm',format:'a4'}),left=14,right=196,width=182,labelW=58,valueW=120;
+  let y=15;
+  const addHeader=()=>{
+   pdf.setTextColor(18,55,88);pdf.setFont('times','bold');pdf.setFontSize(15);pdf.text('IFPASP-W’s',left+30,y+5);
+   pdf.setFont('helvetica','bold');pdf.setFontSize(8);pdf.text('INSTITUT DE FORMATION PROFESSIONNELLE EN ARTS ET SCIENCES PLURIDISCIPLINAIRES',left+30,y+11);
+   pdf.setFont('helvetica','normal');pdf.setFontSize(7);pdf.text('Kara–Tomdè, route de Kétao, ancien JVA, villa collée à la mosquée Aladji-Ankou',left+30,y+16);
+   pdf.text('WhatsApp : +228 90 00 54 72 · institutaliama.tg@gmail.com',left+30,y+21);
+   pdf.setDrawColor(181,143,67);pdf.setLineWidth(.7);pdf.line(left,y+26,right,y+26);y+=32;
+  };
+  try{const response=await fetch('/assets/logo-ifpaspw.jpg');if(response.ok){const blob=await response.blob(),data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});pdf.addImage(data,'JPEG',left,y-3,24,22);}}catch{}
+  addHeader();
+  pdf.setFont('helvetica','bold');pdf.setFontSize(11);pdf.setTextColor(18,55,88);pdf.text('FICHE OFFICIELLE DE RENSEIGNEMENTS ET D’INSCRIPTION',left,y);y+=6;
+  pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text('N° étudiant : '+String(user?.id||'').slice(0,8).toUpperCase()+'     Éditée le : '+new Date().toLocaleDateString('fr-FR'),left,y);y+=7;
+  const section=(title,items)=>{
+   if(y>267){pdf.addPage();y=18;}
+   pdf.setFillColor(237,242,247);pdf.setTextColor(18,55,88);pdf.rect(left,y,width,7,'F');pdf.setFont('helvetica','bold');pdf.setFontSize(9);pdf.text(title,left+2,y+4.8);y+=8;
+   for(const [label,value] of items){
+    const l=pdf.splitTextToSize(String(label),labelW-4),v=pdf.splitTextToSize(String(value||'—'),valueW-4),height=Math.max(7,Math.max(l.length,v.length)*3.7+3);
+    if(y+height>280){pdf.addPage();y=16;}
+    pdf.setDrawColor(175,187,198);pdf.setLineWidth(.2);pdf.rect(left,y,labelW,height);pdf.rect(left+labelW,y,valueW,height);
+    pdf.setFont('helvetica','bold');pdf.setFontSize(7.5);pdf.setTextColor(35,54,73);pdf.text(l,left+2,y+4.5);
+    pdf.setFont('helvetica','normal');pdf.setTextColor(35,54,73);pdf.text(v,left+labelW+2,y+4.5);y+=height;
+   }
+   y+=4;
+  };
+  section('PIÈCE 2 — A. ÉTAT CIVIL',[['Nom(s) et prénom(s)',identity],['Sexe',val('sexe')],['Date de naissance',val('naissance')],['Lieu de naissance',val('lieu_naissance')],['Nationalité',val('nationalite')],['Situation matrimoniale',val('matrimoniale')],['Adresse de résidence',val('adresse')],['Téléphone / WhatsApp',val('telephone')],['Adresse e-mail',user?.email||'—'],['Personne à contacter en cas d’urgence',val('urgence')],['Téléphone de la personne à contacter',val('tel_urgence')]]);
+  section('PIÈCE 2 — B. NIVEAU D’ÉTUDES ET SITUATION PROFESSIONNELLE',[['Dernier diplôme obtenu',val('diplome')],['Année d’obtention',val('annee_diplome')],['Établissement fréquenté',val('etablissement')],['Profession actuelle',val('profession')],['Employeur, le cas échéant',val('employeur')],['Situation actuelle',val('situation')]]);
+  section('PIÈCE 3 — CHOIX DE LA FORMATION',[['Domaine sélectionné',domain],['Intitulé précis du module choisi',val('module',p.parcours||'—')],['Spécialité ou option',val('specialite')],['Objectif professionnel du candidat',val('objectif')]]);
+  section('PIÈCE 4 — DURÉE, FORMAT ET MODALITÉS DE FORMATION',[['Format de formation',val('format')],['Modalité pédagogique',val('modalite')],['Horaire souhaité',val('horaire')],['Module ou compétence recherchée (à la carte)',val('carte')],['Durée souhaitée',val('duree_carte')],['Nombre d’heures souhaité',val('heures_carte')]]);
+  if(y>250){pdf.addPage();y=22;}
+  y+=8;pdf.setDrawColor(70,85,100);pdf.line(left+8,y,left+70,y);pdf.line(right-70,y,right-8,y);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text('Signature de l’étudiant',left+39,y+5,{align:'center'});pdf.text('Visa, signature et cachet de l’établissement',right-39,y+5,{align:'center'});
+  pdf.setFontSize(7);pdf.setTextColor(100,110,120);pdf.text('IFPASP-W’s · Document généré depuis l’espace étudiant.',105,289,{align:'center'});
+  pdf.save('Fiche-inscription-IFPASP-W-'+String(identity).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf');
+ };
  enrollmentPage.append(node('p',{class:'lms-intro',text:'Votre fiche reprend les renseignements fournis lors de votre inscription. Vérifiez les informations avant impression.'}));
- enrollmentPage.append(node('div',{class:'lms-actions'},button('Voir mon inscription',()=>jumpTo(preview),'secondary'),button('Imprimer ma fiche d’inscription',()=>{const w=window.open('','_blank');if(!w){message(enrollmentPage,'Autorisez les fenêtres contextuelles pour imprimer votre fiche.',true);return;}w.document.open();w.document.write(makeSheet());w.document.close();setTimeout(()=>w.print(),500);},'primary')));
+ enrollmentPage.append(node('div',{class:'lms-actions'},button('Voir mon inscription',()=>jumpTo(preview),'secondary'),button('Télécharger ma fiche d’inscription (PDF)',()=>downloadEnrollmentPdf().catch(e=>message(enrollmentPage,e.message||'Téléchargement impossible.',true)),'primary')));
  const preview=node('div',{class:'lms-card'});preview.append(node('h4',{text:'Mon dossier d’inscription'}));
  const viewTable=node('table',{class:'lms-admin-table'}),viewBody=node('tbody');
  [['Nom(s) et prénom(s)',identity],['Sexe',val('sexe')],['Date de naissance',val('naissance')],['Lieu de naissance',val('lieu_naissance')],['Nationalité',val('nationalite')],['Situation matrimoniale',val('matrimoniale')],['Adresse de résidence',val('adresse')],['Téléphone / WhatsApp',val('telephone')],['Adresse e-mail',user?.email||'—'],['Personne à contacter en cas d’urgence',val('urgence')],['Téléphone de la personne à contacter',val('tel_urgence')],['Dernier diplôme obtenu',val('diplome')],['Année d’obtention',val('annee_diplome')],['Établissement fréquenté',val('etablissement')],['Profession actuelle',val('profession')],['Employeur',val('employeur')],['Situation actuelle',val('situation')],['Domaine de formation',domain],['Intitulé de la formation',val('module',p.parcours||'—')],['Spécialité ou option',val('specialite')],['Objectif professionnel',val('objectif')],['Format de formation',val('format')],['Modalité pédagogique',val('modalite')],['Horaire souhaité',val('horaire')],['Module à la carte',val('carte')],['Durée souhaitée',val('duree_carte')],['Nombre d’heures souhaité',val('heures_carte')],['Statut du dossier',p.enrollment_status==='validated'?'Inscription validée':'En attente de validation']].forEach(([k,v])=>{const tr=node('tr');tr.append(node('th',{text:k}),node('td',{text:String(v||'—')}));viewBody.append(tr);});
