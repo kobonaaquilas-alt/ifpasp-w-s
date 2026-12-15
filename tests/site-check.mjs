@@ -101,7 +101,7 @@ try {
   await page.evaluate(() => {
     const template = document.querySelector("#ifpasp-private-dashboard-template");
     const space = document.querySelector("#espace");
-    let testPaymentStatus = "unpaid";
+    window.testPaymentStatus = "unpaid";
     window.supabase = { createClient: () => ({
       auth: { getUser: async () => ({ data: { user: { id: "00000000-0000-4000-8000-000000000099", email: "test@example.com" } }, error: null }) },
       rpc: async () => ({ data: [], error: null }),
@@ -109,7 +109,7 @@ try {
         const query = {
           select() { return this; }, is() { return this; }, eq() { return this; },
           order() { return this; }, limit() { return this; }, in() { return this; },
-          maybeSingle: async () => ({ data: { id: "00000000-0000-4000-8000-000000000099", payment_status: testPaymentStatus, enrollment_status: "validated", filiere: "Test" }, error: null }),
+          maybeSingle: async () => ({ data: { id: "00000000-0000-4000-8000-000000000099", payment_status: window.testPaymentStatus, enrollment_status: "validated", filiere: "Test" }, error: null }),
           then(resolve) { resolve({ data: [], error: null }); }
         };
         return query;
@@ -137,7 +137,7 @@ try {
   await page.evaluate(() => document.querySelector("#dashboard").classList.add("hidden"));
   await page.waitForTimeout(100);
   await page.evaluate(() => {
-    testPaymentStatus = "paid";
+    window.testPaymentStatus = "paid";
     document.querySelector("#studentView").classList.add("hidden");
     document.querySelector("#dashboard").classList.remove("hidden");
     document.querySelector("#studentView").classList.remove("hidden");
