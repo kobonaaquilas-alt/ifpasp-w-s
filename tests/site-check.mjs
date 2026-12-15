@@ -49,6 +49,15 @@ try {
   assert(await page.locator("#inscription").evaluate(el => el.hidden), "Le formulaire doit être masqué avant inscription");
   await page.locator("#ifpasp-public-site .hero a").last().click();
   assert(!(await page.locator("#inscription").evaluate(el => el.hidden)), "Le formulaire ne s’affiche pas après le clic sur Inscription");
+  let signupRequests = 0;
+  page.on("request", request => { if (request.url().includes("/auth/v1/signup")) signupRequests++; });
+  await page.locator('#ifpasp-account-step input[name="account_email"]').fill("test-etape1@example.com");
+  await page.locator('#ifpasp-account-step input[name="account_password"]').fill("TestEtape1!2026");
+  await page.locator('#ifpasp-account-step input[name="account_password_confirm"]').fill("TestEtape1!2026");
+  await page.locator('#ifpasp-account-step button[type="submit"]').click();
+  assert(await page.locator("#ifpasp-account-step").evaluate(el => el.hidden), "L’étape des identifiants ne se ferme pas après validation");
+  assert(!(await page.locator("#ifpasp-application").evaluate(el => el.hidden)), "Le formulaire complet ne s’ouvre pas après la première étape");
+  assert(signupRequests === 0, "Un compte est créé avant l’envoi complet du formulaire d’inscription");
   assert(await page.locator("#ifpasp-domain option").count() === 12, "Les 11 domaines ne sont pas proposés dans le formulaire");
   assert(await page.locator("#espace").count() === 1, "Espace étudiant/administration absent");
   assert(await page.locator("#authBox").count() === 1, "Interface de connexion/inscription non trouvée");
@@ -68,6 +77,15 @@ try {
   const authResponse = await page.request.get(new URL("/auth-portal.js", baseURL).toString());
   assert(authResponse.ok(), "Le module d’authentification n'est pas accessible");
   const authSource = await authResponse.text();
+  const institutionalResponse = await page.request.get(new URL("/institutional-content.js", baseURL).toString());
+  assert(institutionalResponse.ok(), "Le formulaire d’inscription n’est pas accessible");
+  const institutionalSource = await institutionalResponse.text();
+  assert(institutionalSource.includes('id="ifpasp-account-step"') && institutionalSource.includes('id="ifpasp-application"'), "L’inscription en deux étapes est absente");
+  assert(institutionalSource.includes('name="account_email"') && institutionalSource.includes('name="account_password"') && institutionalSource.includes('name="account_password_confirm"'), "Les identifiants du compte étudiant sont incomplets");
+  assert(["identite","sexe","naissance","lieu_naissance","nationalite","matrimoniale","adresse","telephone","urgence","tel_urgence","diplome","annee_diplome","etablissement","profession","employeur","situation","domaine","module","specialite","objectif","format","modalite","horaire","carte","duree_carte","heures_carte"].every(name => institutionalSource.includes('name="'+name+'"')), "Le formulaire ne reprend pas toutes les rubriques de la fiche officielle");
+  assert(institutionalSource.includes('ifpasp:student-registration') && institutionalSource.includes('pendingCredentials'), "La validation finale du dossier avant création du compte est absente");
+  assert(authSource.includes('c.auth.signUp({email,password') && authSource.includes('student_application:application'), "Les données du formulaire ne sont pas transmises à la création du compte étudiant");
+  assert(authSource.includes('enrollment_status!=="validated"'), "L’accès étudiant n’est pas bloqué tant que le dossier n’est pas validé");
   assert(!["Profil de l’étudiant","Mes cours en ligne","Aucun cours n’est programmé","Aucun examen n’est programmé","Mon dossier","Mes matières","Cours en ligne","Examens en ligne"].some(label => authSource.includes(label)), "Les anciens raccourcis ou panneaux étudiants sont encore présents dans le module d’authentification");
   assert(authSource.includes('if(!admin){const studentView=$("studentView"),studentRoot=$("ifpaspLmsStudent")') && authSource.includes("studentView.replaceChildren(...(studentRoot?[studentRoot]:[]))"), "L’ancien tableau de bord étudiant n’est pas remplacé par le seul nouveau portail");
 
@@ -92,6 +110,10 @@ try {
   assert(lmsSource.includes("lms-student-home") && lmsSource.includes("lms-student-section") && lmsSource.includes("showHome"), "La navigation étudiante par écran et le retour aux options sont absents");
   assert(lmsSource.includes("template_image_path") && lmsSource.includes("accept:'image/png,image/jpeg,.png,.jpg,.jpeg'") && lmsSource.includes("transcript-template/model-image."), "Le modèle de relevé image téléversable par l’administration est absent");
   assert(lmsSource.includes("pdf.addImage(dataUrl") && lmsSource.includes("createSignedUrl(templatePath"), "Le modèle image n'est pas intégré au relevé PDF de l'étudiant");
+  assert(lmsSource.includes("Progression de la formation :") && lmsSource.includes("await renderDiplomaCenter(diplomaPage)"), "La progression du cursus ou le chargement du centre des diplômes est incomplet");
+  assert(lmsSource.includes("Attestations et diplômes") && lmsSource.includes("issue_program_diploma") && lmsSource.includes("Demander le diplôme physique"), "Le parcours de délivrance et de demande du diplôme est incomplet");
+  assert(lmsSource.includes("Télécharger ma fiche d’inscription (PDF)") && lmsSource.includes("Mon dossier d’inscription"), "La consultation et le téléchargement PDF de la fiche d’inscription sont absents");
+  assert(lmsSource.includes("verify_ifpasp_diploma") && lmsSource.includes("new QRCode") && lmsSource.includes("Scanner pour vérifier"), "Le QR code et la vérification publique du diplôme sont absents");
 
 
   // Le test d'authentification dépend de la disponibilité de Supabase ;
