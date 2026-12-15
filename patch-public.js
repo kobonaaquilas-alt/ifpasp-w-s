@@ -33,7 +33,11 @@ html = html.replace(/<img[^>]*>/gi, tag => {
   if (!tag.includes(" loading=")) tag = tag.replace("<img", '<img loading="lazy"');
   return tag;
 });
-html = html.replace("</head>", '<style>:focus-visible{outline:3px solid #b68d4c!important;outline-offset:3px!important}</style></head>');
+// Masquer la maquette source du ZIP jusqu’à la fin de l’initialisation.
+html = html.replace("</head>", `
+<style id="ifpasp-first-paint">html.ifpasp-booting body{visibility:hidden!important}</style>
+<script>document.documentElement.classList.add("ifpasp-booting");</script>
+<style>:focus-visible{outline:3px solid #b68d4c!important;outline-offset:3px!important}</style></head>`);
 
 // En-têtes HTTP de sécurité pour toutes les ressources statiques Cloudflare Workers.
 // Pas de CSP strict afin de préserver Supabase Auth et les médias externes.
